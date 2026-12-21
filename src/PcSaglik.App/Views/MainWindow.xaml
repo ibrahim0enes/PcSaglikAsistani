@@ -1,0 +1,64 @@
+<ui:FluentWindow x:Class="PcSaglik.App.Views.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:vm="clr-namespace:PcSaglik.App.ViewModels"
+                 xmlns:pages="clr-namespace:PcSaglik.App.Views.Pages"
+                 Title="PC Sağlık Asistanı" Width="1200" Height="800" MinWidth="960" MinHeight="620"
+                 WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <ui:FluentWindow.Resources>
+        <DataTemplate DataType="{x:Type vm:OverviewViewModel}"><pages:OverviewPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SystemHealthViewModel}"><pages:SystemHealthPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ErgonomicsViewModel}"><pages:ErgonomicsPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><pages:SettingsPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}"><pages:PlaceholderPage /></DataTemplate>
+    </ui:FluentWindow.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ui:TitleBar Grid.Row="0" Title="PC Sağlık Asistanı">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/app.ico" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <DockPanel Margin="12,4,8,12">
+                <StackPanel DockPanel.Dock="Bottom" Margin="8,0">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="14" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <TextBlock Text="Tüm veriler bu bilgisayarda kalır" Margin="6,0,0,0" FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+                <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                         ItemContainerStyle="{StaticResource NavItem}" Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:NavItem}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="{Binding Symbol}" FontSize="18" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock Text="{Binding Title}" Margin="12,0,0,0" FontSize="14" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <Border Grid.Column="1" CornerRadius="8,0,0,0" Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1,1,0,0">
+                <ContentControl x:Name="PageHost" Content="{Binding CurrentPage}" Focusable="False">
+                    <ContentControl.RenderTransform>
+                        <TranslateTransform x:Name="PageSlide" />
+                    </ContentControl.RenderTransform>
+                </ContentControl>
+            </Border>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

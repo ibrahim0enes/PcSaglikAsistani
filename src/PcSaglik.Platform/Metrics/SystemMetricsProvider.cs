@@ -1,0 +1,169 @@
+using System.Net.NetworkInformation;
+using Microsoft.Extensions.Logging;
+using PcSaglik.Core.Abstractions;
+using PcSaglik.Core.Models;
+using static PcSaglik.Platform.Native.NativeMethods;
+
+namespace PcSaglik.Platform.Metrics;
+
+/// <summary>
+/// CPU, RAM, GPU yükü, disk etkinliği, ağ ve sürücü doluluğu. Yalnızca ucuz ve yönetici izni gerektirmeyen API'ler kullanılır.
+/// Her değer ayrı try/catch içinde okunur: biri başarısız olursa diğerleri etkilenmez, değer null ("veri yok") olur.
+/// </summary>
+public sealed class SystemMetricsProvider : ISystemMetricsProvider
+{
+    private static readonly TimeSpan DriveRefreshInterval = TimeSpan.FromSeconds(60);
+
+    private readonly ILogger _log;
+    private readonly PdhQuery _pdh = new();
+    private readonly HashSet<string> _reportedErrors = [];
+
+    private ulong _prevIdle, _prevKernel, _prevUser;
+    private long _prevNetRx, _prevNetTx;
+    private DateTime _prevNetTime;
+    private IReadOnlyList<DriveUsage> _drives = [];
+    private DateTime _drivesRefreshed = DateTime.MinValue;
+
+    public SystemMetricsProvider(ILogger<SystemMetricsProvider> log)
+    {
+        _log = log;
+        if (!_pdh.TryAdd("diskBytes", @"\PhysicalDisk(_Total)\Disk Bytes/sec")) _log.LogWarning("PDH: disk bayt sayacı eklenemedi");
+        if (!_pdh.TryAdd("diskIdle", @"\PhysicalDisk(_Total)\% Idle Time")) _log.LogWarning("PDH: disk boşta sayacı eklenemedi");
+        // Tüm GPU'ların 3D motor kullanımı (Görev Yöneticisi'ndeki "3D" grafiği ile aynı kaynak). Tüm üreticilerde çalışır.
+        if (!_pdh.TryAdd("gpu3d", @"\GPU Engine(*engtype_3D)\Utilization Percentage")) _log.LogInformation("PDH: GPU motor sayacı yok (eski sürücü olabilir)");
+        _pdh.Collect(); // oran sayaçları için ilk örnek
+        ReadCpu();
+        ReadNetwork();
+    }
+
+    public SystemMetrics Sample()
+    {
+        Try("pdh", _pdh.Collect);
+
+        double? diskBytes = null, diskActive = null, gpu = null;
+        Try("disk", () =>
+        {
+            diskBytes = _pdh.Get("diskBytes");
+            if (_pdh.Get("diskIdle") is { } idle) diskActive = Math.Clamp(100 - idle, 0, 100);
+        });
+        Try("gpu", () =>
+        {
+            var items = _pdh.GetArray("gpu3d");
+            if (items is { Count: > 0 })
+            {
+                // Örnek adı "pid_1234_luid_0x..._phys_0_eng_0_engtype_3D". Aynı fiziksel GPU'nun motorlarını topla, en yükseği al.
+                gpu = items
+                    .GroupBy(i => LuidOf(i.Name))
+                    .Select(g => g.Sum(x => x.Value))
+                    .DefaultIfEmpty(0).Max();
+                gpu = Math.Clamp(gpu.Value, 0, 100);
+            }
+        });
+
+        double? cpu = null;
+        Try("cpu", () => cpu = ReadCpu());
+
+        double? ramPct = null; long ramUsed = 0, ramTotal = 0;
+        Try("ram", () =>
+        {
+            var m = new MEMORYSTATUSEX { dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MEMORYSTATUSEX>() };
+            if (GlobalMemoryStatusEx(ref m))
+            {
+                ramTotal = (long)m.ullTotalPhys;
+                ramUsed = (long)(m.ullTotalPhys - m.ullAvailPhys);
+                ramPct = ramTotal > 0 ? 100.0 * ramUsed / ramTotal : null;
+            }
+        });
+
+        (double? rx, double? tx) net = (null, null);
+        Try("net", () => net = ReadNetwork());
+
+        Try("drives", RefreshDrivesIfDue);
+
+        return new SystemMetrics
+        {
+            CpuPercent = cpu,
+            RamPercent = ramPct,
+            RamUsedBytes = ramUsed,
+            RamTotalBytes = ramTotal,
+            GpuPercent = gpu,
+            DiskBytesPerSec = diskBytes,
+            DiskActivePercent = diskActive,
+            NetReceiveBytesPerSec = net.rx,
+            NetSendBytesPerSec = net.tx,
+            Uptime = TimeSpan.FromMilliseconds(Environment.TickCount64),
+            Drives = _drives,
+        };
+    }
+
+    private static string LuidOf(string instance)
+    {
+        var i = instance.IndexOf("luid_", StringComparison.OrdinalIgnoreCase);
+        if (i < 0) return "";
+        var end = instance.IndexOf("_phys", i, StringComparison.OrdinalIgnoreCase);
+        return end < 0 ? instance[i..] : instance[i..end];
+    }
+
+    /// <summary>GetSystemTimes farkından CPU kullanımı. Çekirdek süresi boşta süreyi de içerir.</summary>
+    private double? ReadCpu()
+    {
+        if (!GetSystemTimes(out var idle, out var kernel, out var user)) return null;
+        var dIdle = idle.Value - _prevIdle;
+        var dTotal = kernel.Value - _prevKernel + (user.Value - _prevUser);
+        var first = _prevKernel == 0;
+        (_prevIdle, _prevKernel, _prevUser) = (idle.Value, kernel.Value, user.Value);
+        if (first || dTotal == 0) return null;
+        return Math.Clamp(100.0 * (dTotal - dIdle) / dTotal, 0, 100);
+    }
+
+    private (double? rx, double? tx) ReadNetwork()
+    {
+        long rx = 0, tx = 0;
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.OperationalStatus != OperationalStatus.Up ||
+                ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+            var st = ni.GetIPStatistics();
+            rx += st.BytesReceived;
+            tx += st.BytesSent;
+        }
+        var now = DateTime.UtcNow;
+        var secs = (now - _prevNetTime).TotalSeconds;
+        var first = _prevNetTime == default;
+        var result = first || secs <= 0 ? ((double?)null, (double?)null)
+            : (Math.Max(0, (rx - _prevNetRx) / secs), Math.Max(0, (tx - _prevNetTx) / secs));
+        (_prevNetRx, _prevNetTx, _prevNetTime) = (rx, tx, now);
+        return result;
+    }
+
+    private void RefreshDrivesIfDue()
+    {
+        if (DateTime.UtcNow - _drivesRefreshed < DriveRefreshInterval) return;
+        _drivesRefreshed = DateTime.UtcNow;
+        var list = new List<DriveUsage>();
+        foreach (var d in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
+                list.Add(new DriveUsage(d.Name.TrimEnd('\\'), d.VolumeLabel, d.TotalSize, d.AvailableFreeSpace));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Hazır olmayan/erişilemeyen sürücüyü atla.
+            }
+        }
+        _drives = list;
+    }
+
+    private void Try(string what, Action action)
+    {
+        try { action(); }
+        catch (Exception ex)
+        {
+            if (_reportedErrors.Add(what)) _log.LogWarning(ex, "Ölçüm okunamadı: {What}", what);
+        }
+    }
+
+    public void Dispose() => _pdh.Dispose();
+}

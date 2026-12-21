@@ -1,0 +1,250 @@
+<UserControl x:Class="PcSaglik.App.Views.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <DockPanel>
+        <!-- Kaydet çubuğu her zaman görünür -->
+        <Border DockPanel.Dock="Bottom" Padding="28,12" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <ui:Button Content="Varsayılanlara dön" Command="{Binding ResetDefaultsCommand}" Margin="0,0,8,0" />
+                    <ui:Button Content="Kaydet" Appearance="Primary" Command="{Binding SaveCommand}" Icon="{ui:SymbolIcon Save24}" />
+                </StackPanel>
+                <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,24,16,24" MaxWidth="900" HorizontalAlignment="Left">
+                <TextBlock Text="Ayarlar" Style="{StaticResource PageTitle}" />
+
+                <TextBlock Text="Genel" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ComboBox DockPanel.Dock="Right" Width="220" ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" DisplayMemberPath="Name" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Tema" Style="{StaticResource Body}" />
+                            <TextBlock Text="Açık, koyu veya Windows ayarını izle" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding StartWithWindows}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Windows ile başlat" Style="{StaticResource Body}" />
+                            <TextBlock Text="Oturum açıldığında sistem tepsisinde sessizce başlar" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <TextBlock Text="Gelişmiş sensörler" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource SettingRow}">
+                    <StackPanel>
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Command="{Binding ToggleAdvancedCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InvertBool}}" VerticalAlignment="Top">
+                                <ui:Button.Style>
+                                    <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                        <Setter Property="Content" Value="Aç (yönetici onayı ister)" />
+                                        <Setter Property="Appearance" Value="Primary" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AdvancedEnabled}" Value="True">
+                                                <Setter Property="Content" Value="Kapat" />
+                                                <Setter Property="Appearance" Value="Secondary" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:Button.Style>
+                            </ui:Button>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="CPU sıcaklığı, fan hızları ve disk sağlığı" Style="{StaticResource Body}" />
+                                <TextBlock Text="{Binding AdvancedStatus}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Expander Header="Neden yönetici izni gerekiyor?" Margin="0,10,0,0">
+                            <TextBlock Text="{Binding AdvancedExplanation}" Style="{StaticResource Caption}" Margin="4,6,0,0" />
+                        </Expander>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Sağlıklı kullanım" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding ErgoEnabled}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Hatırlatmalar" Style="{StaticResource Body}" />
+                            <TextBlock Text="Tümünü açar/kapatır. Süreler etkin kullanım süresine göre sayılır." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <StackPanel IsEnabled="{Binding ErgoEnabled}">
+                <Border Style="{StaticResource SettingRow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="60" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Göz molası (20-20-20)" Style="{StaticResource Body}" />
+                            <TextBlock Text="Ekrandan uzağa bakma hatırlatması" Style="{StaticResource Caption}" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource EmptyToCollapsed}}" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="5" Maximum="60" Value="{Binding EyeInterval}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" IsEnabled="{Binding EyeEnabled}" />
+                        <TextBlock Grid.Column="2" Text="{Binding EyeInterval, StringFormat='{}{0:0} dk'}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Body}" />
+                        <ui:ToggleSwitch Grid.Column="3" IsChecked="{Binding EyeEnabled}" HorizontalAlignment="Right" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="60" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Duruş kontrolü" Style="{StaticResource Body}" />
+                            <TextBlock Text="Oturuş ve ekran konumu hatırlatması" Style="{StaticResource Caption}" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource EmptyToCollapsed}}" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="10" Maximum="120" Value="{Binding PostureInterval}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" IsEnabled="{Binding PostureEnabled}" />
+                        <TextBlock Grid.Column="2" Text="{Binding PostureInterval, StringFormat='{}{0:0} dk'}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Body}" />
+                        <ui:ToggleSwitch Grid.Column="3" IsChecked="{Binding PostureEnabled}" HorizontalAlignment="Right" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="60" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Mola" Style="{StaticResource Body}" />
+                            <TextBlock Text="Kalkıp hareket etme hatırlatması" Style="{StaticResource Caption}" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource EmptyToCollapsed}}" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="15" Maximum="180" Value="{Binding BreakInterval}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" IsEnabled="{Binding BreakEnabled}" />
+                        <TextBlock Grid.Column="2" Text="{Binding BreakInterval, StringFormat='{}{0:0} dk'}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Body}" />
+                        <ui:ToggleSwitch Grid.Column="3" IsChecked="{Binding BreakEnabled}" HorizontalAlignment="Right" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="60" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Su içme" Style="{StaticResource Body}" />
+                            <TextBlock Text="" Style="{StaticResource Caption}" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource EmptyToCollapsed}}" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="15" Maximum="180" Value="{Binding WaterInterval}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" IsEnabled="{Binding WaterEnabled}" />
+                        <TextBlock Grid.Column="2" Text="{Binding WaterInterval, StringFormat='{}{0:0} dk'}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Body}" />
+                        <ui:ToggleSwitch Grid.Column="3" IsChecked="{Binding WaterEnabled}" HorizontalAlignment="Right" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="90" />
+                            
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Mola süresi" Style="{StaticResource Body}" />
+                            <TextBlock Text="&quot;Mola ver&quot; ile başlatılan molanın uzunluğu" Style="{StaticResource Caption}" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource EmptyToCollapsed}}" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="1" Maximum="30" Value="{Binding BreakDuration}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding BreakDuration, StringFormat='{}{0:0} dk'}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Body}" />
+                        
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="90" />
+                            
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Boşta kalma = mola" Style="{StaticResource Body}" />
+                            <TextBlock Text="Bu süre boyunca fare/klavye kullanılmazsa mola sayılır" Style="{StaticResource Caption}" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource EmptyToCollapsed}}" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="1" Maximum="30" Value="{Binding IdleThreshold}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding IdleThreshold, StringFormat='{}{0:0} dk'}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Body}" />
+                        
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="90" />
+                            
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Erteleme süresi" Style="{StaticResource Body}" />
+                            <TextBlock Text="Bir hatırlatma ertelendiğinde ne kadar sonra tekrar gösterilsin" Style="{StaticResource Caption}" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource EmptyToCollapsed}}" />
+                        </StackPanel>
+                        <Slider Grid.Column="1" Minimum="1" Maximum="60" Value="{Binding Snooze}" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding Snooze, StringFormat='{}{0:0} dk'}" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Body}" />
+                        
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding LongUseEnabled}" />
+                        <TextBox DockPanel.Dock="Right" Width="140" Margin="0,0,16,0" Text="{Binding LongUseTiers, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding LongUseEnabled}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Uzun kullanım uyarıları (saat)" Style="{StaticResource Body}" />
+                            <TextBlock Text="Kesintisiz kullanım bu sürelere ulaşınca olası sonuçlar ve öneriler gösterilir. Örn: 2, 4, 6" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding NightEnabled}" />
+                        <ComboBox DockPanel.Dock="Right" Width="100" Margin="8,0,16,0" ItemsSource="{Binding TimeOptions}" SelectedItem="{Binding NightEnd}" IsEnabled="{Binding NightEnabled}" />
+                        <TextBlock DockPanel.Dock="Right" Text="–" VerticalAlignment="Center" Style="{StaticResource Body}" Margin="8,0,0,0" />
+                        <ComboBox DockPanel.Dock="Right" Width="100" ItemsSource="{Binding TimeOptions}" SelectedItem="{Binding NightStart}" IsEnabled="{Binding NightEnabled}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Gece geç saat uyarısı" Style="{StaticResource Body}" />
+                            <TextBlock Text="Bu saatler arasında kullanımda saatte bir hatırlatır ve Gece Işığı'na yönlendirir" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding RespectDnd}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Tam ekran, oyun, sunum ve toplantıda rahatsız etme" Style="{StaticResource Body}" />
+                            <TextBlock Text="Hatırlatmalar bu durum bitince gösterilir" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                </StackPanel>
+
+                <TextBlock Text="Gizlilik" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="Klasörü aç" Command="{Binding OpenDataFolderCommand}" VerticalAlignment="Center" />
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Tüm veriler yalnızca bu bilgisayarda saklanır; internete hiçbir veri gönderilmez." Style="{StaticResource Body}" />
+                            <TextBlock Text="Klavye içeriği asla kaydedilmez; yalnızca son girdinin zamanı okunur. Ekran süresi için pencere başlıkları kaydedilmez." Style="{StaticResource Caption}" />
+                            <TextBlock Text="{Binding DataFolder}" Style="{StaticResource Caption}" Margin="0,4,0,0" FontFamily="Consolas" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
+                           Text="Eşikler (sıcaklık, RAM, disk) ve otomatik kapatma ayarları sonraki aşamalarda bu ekrana eklenecek." />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

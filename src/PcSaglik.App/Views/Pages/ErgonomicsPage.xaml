@@ -1,0 +1,96 @@
+<UserControl x:Class="PcSaglik.App.Views.Pages.ErgonomicsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:PcSaglik.App.ViewModels">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,16,24">
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Content="Mola ver" Appearance="Primary" Command="{Binding StartBreakCommand}"
+                           Icon="{ui:SymbolIcon Accessibility24}" VerticalAlignment="Top" />
+                <StackPanel>
+                    <TextBlock Text="Kullanım &amp; Sağlık" Style="{StaticResource PageTitle}" />
+                    <TextBlock Text="Boşta geçen süre (5 dk ve üzeri) mola sayılır. Tam ekran video izlerken geçen süre mola sayılmaz."
+                               Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,18" />
+                </StackPanel>
+            </DockPanel>
+
+            <Border Style="{StaticResource CardBorder}" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                    Visibility="{Binding DoNotDisturb, Converter={StaticResource EmptyToCollapsed}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="18" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding DoNotDisturb}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <UniformGrid Columns="4">
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Kesintisiz kullanım" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding ContinuousUse}" Style="{StaticResource BigValue}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Bugünkü ekran süresi" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding ScreenTimeToday}" Style="{StaticResource BigValue}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Bugünkü molalar" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding BreaksToday}" Style="{StaticResource BigValue}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="En uzun kesintisiz oturum" Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding LongestSession}" Style="{StaticResource BigValue}" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Sıradaki hatırlatmalar" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource CardBorder}">
+                        <ItemsControl ItemsSource="{Binding Upcoming}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:UpcomingReminder}">
+                                    <DockPanel Margin="0,5">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <ui:Button Content="Hatırlatma ayarları" Command="{Binding OpenSettingsCommand}" Icon="{ui:SymbolIcon Settings24}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="Bugünkü hatırlatmalar" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource CardBorder}">
+                        <ItemsControl ItemsSource="{Binding Stats}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:OutcomeStat}">
+                                    <DockPanel Margin="0,5">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Text="Ertelenen ve atlanan hatırlatmalar Aşama 4'teki raporlarda da görünecek." Style="{StaticResource Caption}" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Text="{Binding Disclaimer}" Style="{StaticResource Caption}" Margin="0,24,0,0"
+                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

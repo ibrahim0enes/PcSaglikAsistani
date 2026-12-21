@@ -1,0 +1,106 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
+
+namespace PcSaglik.Data;
+
+/// <summary>
+/// Yerel SQLite veritabanı (%LOCALAPPDATA%\PcSaglikAsistani\data.db). Şema sürümlenir; yeni sürümler
+/// <see cref="Migrations"/> listesine eklenir. Tüm veriler bu bilgisayarda kalır.
+/// </summary>
+public sealed class Database
+{
+    private readonly string _connectionString;
+    private readonly ILogger<Database> _log;
+
+    /// <summary>Sıra önemlidir: indeks i, şema sürümü i+1'e geçişi tanımlar.</summary>
+    private static readonly string[] Migrations =
+    [
+        """
+        CREATE TABLE metrics_minute(
+            ts INTEGER PRIMARY KEY,           -- dakika başlangıcı, Unix saniye (UTC)
+            cpu REAL, ram REAL, gpu REAL,
+            cpu_temp REAL, cpu_temp_max REAL, gpu_temp REAL,
+            disk_bps REAL, net_bps REAL,
+            active_seconds INTEGER NOT NULL DEFAULT 0,
+            samples INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE reminder_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ts INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            outcome TEXT NOT NULL,
+            tier REAL
+        );
+        CREATE INDEX ix_reminder_events_ts ON reminder_events(ts);
+        CREATE TABLE usage_sessions(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            start_ts INTEGER NOT NULL,
+            end_ts INTEGER NOT NULL
+        );
+        CREATE INDEX ix_usage_sessions_start ON usage_sessions(start_ts);
+        CREATE TABLE breaks(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ts INTEGER NOT NULL,
+            source TEXT NOT NULL
+        );
+        CREATE INDEX ix_breaks_ts ON breaks(ts);
+        """,
+    ];
+
+    public Database(string path, ILogger<Database> log)
+    {
+        _log = log;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        _connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Private,
+            Pooling = true,
+        }.ToString();
+    }
+
+    public SqliteConnection Open()
+    {
+        var c = new SqliteConnection(_connectionString);
+        c.Open();
+        return c;
+    }
+
+    /// <summary>Veritabanını oluşturur ve bekleyen şema geçişlerini uygular.</summary>
+    public void Initialize()
+    {
+        using var c = Open();
+        Exec(c, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
+        var version = Convert.ToInt32(Scalar(c, "PRAGMA user_version;"));
+        for (var v = version; v < Migrations.Length; v++)
+        {
+            using var tx = c.BeginTransaction();
+            using (var cmd = c.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = Migrations[v] + $"\nPRAGMA user_version = {v + 1};";
+                cmd.ExecuteNonQuery();
+            }
+            tx.Commit();
+            _log.LogInformation("Veritabanı şeması {From} → {To} sürümüne yükseltildi", v, v + 1);
+        }
+    }
+
+    internal static void Exec(SqliteConnection c, string sql)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    internal static object? Scalar(SqliteConnection c, string sql)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        return cmd.ExecuteScalar();
+    }
+
+    internal static long ToUnix(DateTime t) => new DateTimeOffset(t.ToUniversalTime()).ToUnixTimeSeconds();
+    internal static DateTime FromUnix(long s) => DateTimeOffset.FromUnixTimeSeconds(s).LocalDateTime;
+}

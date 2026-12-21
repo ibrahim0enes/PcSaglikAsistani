@@ -1,0 +1,126 @@
+<UserControl x:Class="PcSaglik.App.Views.Pages.OverviewPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:PcSaglik.App.ViewModels"
+             xmlns:c="clr-namespace:PcSaglik.App.Controls"
+             xmlns:h="clr-namespace:PcSaglik.Core.Health;assembly=PcSaglik.Core">
+    <UserControl.Resources>
+        <DataTemplate x:Key="MetricCard" DataType="{x:Type vm:MetricCardViewModel}">
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:SymbolIcon Symbol="{Binding Symbol}" FontSize="18" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <ContentPresenter DockPanel.Dock="Right" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
+                        <TextBlock Text="{Binding Title}" Margin="8,0" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Value}" Style="{StaticResource BigValue}" Margin="0,10,0,0" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <c:Sparkline Values="{Binding History}" Maximum="{Binding HistoryMax}" Height="36" Margin="0,10,0,0"
+                                 Stroke="{Binding Level, Converter={StaticResource StatusBrush}}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,16,24">
+            <TextBlock Text="{Binding Greeting}" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Bilgisayarının ve senin sağlığın bir bakışta." Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,18" />
+
+            <Border Style="{StaticResource CardBorder}" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                    Visibility="{Binding DoNotDisturb, Converter={StaticResource EmptyToCollapsed}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="WeatherMoon24" FontSize="18" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding DoNotDisturb}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- Üst sıra: skor, ekran süresi, kesintisiz kullanım -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.3*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardBorder}">
+                    <DockPanel>
+                        <c:ScoreRing DockPanel.Dock="Left" Width="150" Height="150" Thickness="12"
+                                     Value="{Binding Score}" Level="{Binding ScoreLevel}" Caption="{Binding ScoreCaption}" />
+                        <StackPanel Margin="18,8,0,0">
+                            <TextBlock Text="Sağlık Skoru" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                            <TextBlock Text="{Binding ScoreSummary}" Style="{StaticResource Caption}" />
+                            <ui:Button Content="Dökümü gör" Margin="0,14,0,0" Command="{Binding OpenHealthCommand}" Icon="{ui:SymbolIcon DocumentBulletList24}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Clock24" FontSize="18" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="Bugünkü ekran süresi" Margin="8,0" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ScreenTimeToday}" Style="{StaticResource BigValue}" Margin="0,14,0,4" />
+                        <TextBlock Text="{Binding BreakInfo}" Style="{StaticResource Caption}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Timer24" FontSize="18" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="Kesintisiz kullanım" Margin="8,0" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ContinuousUse}" Style="{StaticResource BigValue}" FontFamily="Segoe UI Variable Display, Segoe UI" Margin="0,14,0,4" />
+                        <TextBlock Text="{Binding NextReminder}" Style="{StaticResource Caption}" />
+                        <ui:Button Content="Mola ver" Appearance="Primary" Margin="0,12,0,0" Command="{Binding StartBreakCommand}"
+                                   Icon="{ui:SymbolIcon Accessibility24}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Ölçüm kartları -->
+            <UniformGrid Columns="4">
+                <ContentPresenter Content="{Binding Cpu}" ContentTemplate="{StaticResource MetricCard}" />
+                <ContentPresenter Content="{Binding Ram}" ContentTemplate="{StaticResource MetricCard}" />
+                <ContentPresenter Content="{Binding Temperature}" ContentTemplate="{StaticResource MetricCard}" />
+                <ContentPresenter Content="{Binding Gpu}" ContentTemplate="{StaticResource MetricCard}" />
+            </UniformGrid>
+
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding SensorNotice, Converter={StaticResource EmptyToCollapsed}}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Content="Ayarlar" Command="{Binding OpenSettingsCommand}" VerticalAlignment="Center" />
+                    <ui:SymbolIcon Symbol="Lightbulb24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="{Binding SensorNotice}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <TextBlock Text="Öne çıkan öneriler" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasNoRecommendations, Converter={StaticResource BoolToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="Sparkle24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    <TextBlock Text="Şu an önerilecek bir şey yok, her şey yolunda görünüyor." Style="{StaticResource Body}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Recommendations}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type h:ScoreItem}">
+                        <Border Style="{StaticResource CardBorder}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Margin="0,0,14,0"
+                                        Background="{Binding Level, Converter={StaticResource StatusBrush}}" />
+                                <StackPanel>
+                                    <DockPanel>
+                                        <ContentPresenter DockPanel.Dock="Right" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Style="{StaticResource Body}" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Reason, StringFormat='Neden: {0}'}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding Advice, StringFormat='Ne yapmalı: {0}'}" Style="{StaticResource Body}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

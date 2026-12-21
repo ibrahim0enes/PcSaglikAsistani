@@ -1,0 +1,129 @@
+<UserControl x:Class="PcSaglik.App.Views.Pages.SystemHealthPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:PcSaglik.App.ViewModels"
+             xmlns:c="clr-namespace:PcSaglik.App.Controls"
+             xmlns:h="clr-namespace:PcSaglik.Core.Health;assembly=PcSaglik.Core"
+             xmlns:m="clr-namespace:PcSaglik.Core.Models;assembly=PcSaglik.Core">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,16,24">
+            <TextBlock Text="Sistem Sağlığı" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="{Binding SensorMode}" Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,18" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardBorder}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <c:ScoreRing Width="140" Height="140" Value="{Binding Score}" Level="{Binding ScoreLevel}"
+                                     Caption="{Binding ScoreLevel, Converter={StaticResource StatusText}}" />
+                        <TextBlock Text="0–100 Sağlık Skoru" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Puan dökümü: neden bu skor?" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                        <ItemsControl ItemsSource="{Binding ScoreItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type h:ScoreItem}">
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="60" />
+                                        </Grid.ColumnDefinitions>
+                                        <ContentPresenter Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Style="{StaticResource Body}" />
+                                            <TextBlock Text="{Binding Reason}" Style="{StaticResource Caption}" />
+                                            <TextBlock Text="{Binding Advice}" Style="{StaticResource Caption}" Margin="0,2,0,0"
+                                                       Visibility="{Binding Advice, Converter={StaticResource EmptyToCollapsed}}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Penalty, StringFormat='−{0}'}" HorizontalAlignment="Right"
+                                                   Style="{StaticResource Body}" FontWeight="SemiBold"
+                                                   Visibility="{Binding Penalty, Converter={StaticResource EmptyToCollapsed}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock Text="Canlı değerler" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource CardBorder}">
+                <ItemsControl ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:MetricRow}">
+                            <Grid Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" Style="{StaticResource Body}" />
+                                <ContentPresenter Grid.Column="2" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
+                                <TextBlock Grid.Column="3" Text="{Binding Note}" Style="{StaticResource Caption}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <TextBlock Text="Disk doluluğu" Style="{StaticResource SectionTitle}" />
+            <ItemsControl ItemsSource="{Binding Drives}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:DriveRow}">
+                        <Border Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ContentPresenter DockPanel.Dock="Right" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
+                                    <ui:SymbolIcon Symbol="HardDrive24" FontSize="18" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ProgressBar Value="{Binding UsedPercent, Mode=OneWay}" Maximum="100" Height="6" Margin="0,10,0,6"
+                                             Foreground="{Binding Level, Converter={StaticResource StatusBrush}}" />
+                                <TextBlock Style="{StaticResource Caption}">
+                                    <Run Text="{Binding UsedPercent, StringFormat='%{0:0} dolu', Mode=OneWay}" /><Run Text=" • " /><Run Text="{Binding Detail, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="Fanlar" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Fan verisi yok. Fan hızları çoğu bilgisayarda yalnızca gelişmiş sensörlerle (yönetici modu) okunabilir; bazı dizüstü bilgisayarlar hiç paylaşmaz."
+                               Style="{StaticResource Caption}" Visibility="{Binding Fans, Converter={StaticResource EmptyToCollapsed}, ConverterParameter=invert}" />
+                    <ItemsControl ItemsSource="{Binding Fans}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type m:FanReading}">
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Rpm, StringFormat='{}{0:0} RPM'}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
+                       Text="Aşama 3'te eklenecek: en çok kaynak kullanan işlemler ve ne oldukları, sıcaklık–yük ilişkisi, başlangıç programlarının etkisi, SMART disk sağlığı, batarya sağlığı ve 24 saat / 7 günlük trendler." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

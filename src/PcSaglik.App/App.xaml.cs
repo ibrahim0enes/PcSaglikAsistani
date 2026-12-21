@@ -1,0 +1,356 @@
+using System.Runtime;
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using PcSaglik.App.Services;
+using PcSaglik.App.Startup;
+using PcSaglik.App.ViewModels;
+using PcSaglik.App.Views;
+using PcSaglik.Core.Abstractions;
+using PcSaglik.Core.Ergonomics;
+using PcSaglik.Data;
+using PcSaglik.Platform.Activity;
+using PcSaglik.Platform.Metrics;
+using PcSaglik.Platform.Sensors;
+using PcSaglik.Platform.SystemIntegration;
+using Serilog;
+using Wpf.Ui.Controls;
+
+namespace PcSaglik.App;
+
+/// <summary>
+/// Uygulama giriş noktası ve bileşim kökü.
+///
+/// Başlatma akışı:
+/// 1. Yardımcı modlar (--setup-elevated / --remove-elevated): yalnızca zamanlanmış görevi oluştur/sil ve çık.
+/// 2. Gelişmiş sensörler açık ama bu işlem yönetici değilse: yönetici görevini çalıştır ve çık (UAC sorusu çıkmaz).
+/// 3. Tek örnek denetimi; ikinci örnek mevcut pencereyi öne getirir.
+/// 4. Servisleri kur, izlemeyi başlat, tepsi simgesini oluştur; elle açıldıysa pencereyi göster.
+/// </summary>
+public partial class App : Application
+{
+    private static ServiceProvider? _services;
+    private static Microsoft.Extensions.Logging.ILogger _log = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+    private MainWindow? _mainWindow;
+    private bool _ownsInstance;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var args = CommandLine.Parse(e.Args);
+        ConfigureLogging();
+        HookGlobalExceptionHandlers();
+        Log.Information("Başlatılıyor. Sürüm {Version}, yönetici: {Elevated}, argümanlar: {Args}",
+            typeof(App).Assembly.GetName().Version, Elevation.IsElevated, string.Join(' ', e.Args));
+
+        // 1) Yardımcı modlar
+        if (args.SetupElevatedForUser is { } user)
+        {
+            var ok = ElevatedTask.Register(AppPaths.ExePath, user, out var output);
+            Log.Information("Yönetici görevi oluşturma: {Ok} {Output}", ok, output);
+            Shutdown(ok ? 0 : 1);
+            return;
+        }
+        if (args.RemoveElevated)
+        {
+            var ok = ElevatedTask.Delete(out var output) || !ElevatedTask.Exists();
+            Log.Information("Yönetici görevi silme: {Ok} {Output}", ok, output);
+            Shutdown(ok ? 0 : 1);
+            return;
+        }
+
+        var services = BuildServices();
+        _services = services;
+        _log = services.GetRequiredService<ILoggerFactory>().CreateLogger("App");
+        var settings = services.GetRequiredService<SettingsService>();
+
+        // 2) Gelişmiş sensörler: yönetici örneğine yönlendir
+        if (settings.Current.General.AdvancedSensors && !Elevation.IsElevated && !args.ElevatedTask)
+        {
+            if (args.Autostart)
+            {
+                // Açılışı zamanlanmış görev üstleniyor; eski Run kaydı kalmışsa sessizce çık.
+                Shutdown();
+                return;
+            }
+            if (ElevatedTask.Exists() && LaunchElevatedInstance())
+            {
+                Shutdown();
+                return;
+            }
+            _log.LogWarning("Gelişmiş sensörler açık ancak yönetici görevi bulunamadı/çalıştırılamadı; normal modda devam ediliyor");
+        }
+
+        var startHidden = args.Autostart || args.ToastActivated;
+        if (args.ElevatedTask)
+        {
+            var manual = ConsumeManualLaunchFlag();
+            if (!manual && !settings.Current.General.StartWithWindows)
+            {
+                // Oturum açılışında tetiklendi ama kullanıcı "Windows ile başlat"ı kapatmış.
+                Shutdown();
+                return;
+            }
+            startHidden = !manual;
+        }
+
+        // 3) Tek örnek (yönetici görevi, önceki örneğin kapanmasını birkaç saniye bekler)
+        if (!SingleInstance.TryAcquire(args.ElevatedTask ? TimeSpan.FromSeconds(10) : TimeSpan.Zero))
+        {
+            if (!startHidden && !SingleInstance.SignalExisting())
+                System.Windows.MessageBox.Show("PC Sağlık Asistanı zaten çalışıyor. Açmak için sistem tepsisindeki simgeye tıklayın.",
+                    "PC Sağlık Asistanı", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+        _ownsInstance = true;
+
+        // 4) Servisler
+        // Yazılım çizimi: Bu sade arayüz için GPU gerekmez. Donanım çizimi, hibrit dizüstülerde hem Intel hem NVIDIA
+        // Direct3D sürücülerini (gölgelendirici derleyicileriyle) yükler ve ~150 MB ek bellek tüketir.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        services.GetRequiredService<ThemeService>().Apply(settings.Current.General.Theme);
+        settings.Changed += s => Dispatcher.BeginInvoke(() => OnSettingsChanged(s));
+        SyncAutoStart(settings.Current);
+
+        var monitor = services.GetRequiredService<MonitoringService>();
+        var reminders = services.GetRequiredService<ReminderCoordinator>();
+        reminders.OpenMainWindowRequested += ShowMainWindow;
+        reminders.Start(Dispatcher);
+        monitor.Start();
+
+        services.GetRequiredService<TrayService>().Create(ShowMainWindow, reminders.StartBreak, ExitApplication);
+        SingleInstance.ListenForShowRequests(() => Dispatcher.BeginInvoke(ShowMainWindow));
+
+        if (!startHidden) ShowMainWindow();
+        _log.LogInformation("Hazır (pencere {State})", startHidden ? "gizli" : "açık");
+    }
+
+    private static ServiceProvider BuildServices()
+    {
+        var sc = new ServiceCollection();
+        sc.AddLogging(b => b.ClearProviders().AddSerilog(dispose: false).SetMinimumLevel(LogLevel.Debug));
+        sc.AddSingleton(sp => new SettingsService(AppPaths.SettingsPath, sp.GetRequiredService<ILogger<SettingsService>>()));
+        sc.AddSingleton<ThemeService>();
+        sc.AddSingleton<ISystemMetricsProvider, SystemMetricsProvider>();
+        sc.AddSingleton<ISensorProvider, LhmSensorProvider>();
+        sc.AddSingleton<IActivityProvider, ActivityProvider>();
+        sc.AddSingleton<IClock>(SystemClock.Instance);
+        sc.AddSingleton(sp => new ErgonomicsEngine(sp.GetRequiredService<SettingsService>().Current.Ergonomics, sp.GetRequiredService<IClock>()));
+        sc.AddSingleton(sp =>
+        {
+            // Veritabanı açılamazsa uygulama veri kaydetmeden çalışmaya devam eder.
+            try
+            {
+                var db = new Database(AppPaths.DatabasePath, sp.GetRequiredService<ILogger<Database>>());
+                db.Initialize();
+                return new HistoryHolder(new HistoryRepository(db));
+            }
+            catch (Exception ex)
+            {
+                sp.GetRequiredService<ILoggerFactory>().CreateLogger("App").LogError(ex, "Veritabanı açılamadı; geçmiş kaydedilmeyecek");
+                return new HistoryHolder(null);
+            }
+        });
+        sc.AddSingleton(sp => new MonitoringService(
+            sp.GetRequiredService<ISystemMetricsProvider>(), sp.GetRequiredService<ISensorProvider>(),
+            sp.GetRequiredService<IActivityProvider>(), sp.GetRequiredService<ErgonomicsEngine>(),
+            sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<ILogger<MonitoringService>>()));
+        sc.AddSingleton<ToastNotifier>();
+        sc.AddSingleton(sp => new ReminderCoordinator(
+            sp.GetRequiredService<MonitoringService>(), sp.GetRequiredService<ErgonomicsEngine>(),
+            sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<ToastNotifier>(),
+            sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ILogger<ReminderCoordinator>>()));
+        sc.AddSingleton<TrayService>();
+        sc.AddSingleton<AdvancedSensorsService>();
+        return sc.BuildServiceProvider();
+    }
+
+    /// <summary>Veritabanı isteğe bağlı olduğundan (açılamayabilir) null taşıyabilen kap.</summary>
+    private sealed record HistoryHolder(HistoryRepository? Repository);
+
+    private IReadOnlyList<NavItem> CreateNavItems()
+    {
+        var sp = _services!;
+        var monitor = sp.GetRequiredService<MonitoringService>();
+        var engine = sp.GetRequiredService<ErgonomicsEngine>();
+        var reminders = sp.GetRequiredService<ReminderCoordinator>();
+        var settings = sp.GetRequiredService<SettingsService>();
+        var history = sp.GetRequiredService<HistoryHolder>().Repository;
+        return
+        [
+            new("overview", "Genel Bakış", SymbolRegular.Home24, nav => new OverviewViewModel(monitor, engine, reminders, settings, nav)),
+            new("health", "Sistem Sağlığı", SymbolRegular.DesktopPulse24, nav => new SystemHealthViewModel(monitor, settings, nav)),
+            new("ergonomics", "Kullanım & Sağlık", SymbolRegular.PersonHeart24, nav => new ErgonomicsViewModel(monitor, engine, reminders, history, settings, nav)),
+            new("maintenance", "Bakım", SymbolRegular.Wrench24, _ => new PlaceholderViewModel("Bakım", "Aşama 3'te geliyor",
+                "Ölçülen verilere göre kişiselleştirilmiş bakım önerileri: geçici dosya temizliği (yalnızca onayınızla), " +
+                "gereksiz başlangıç programları, güncellemeler, yeniden başlatma, toz temizliği ve termal macun, SSD/HDD ömrü, batarya bakımı. " +
+                "Her öneri için Ne? Neden? Nasıl? ve risk seviyesi gösterilecek.")),
+            new("reports", "Raporlar", SymbolRegular.DataPie24, _ => new PlaceholderViewModel("Raporlar", "Aşama 4'te geliyor",
+                "Uygulama bazlı ekran süresi, kategoriler (Verimli / Eğlence / İletişim), günlük hedef ve limitler, " +
+                "günlük/haftalık pasta grafik ve zaman çizelgesi, geçen haftayla karşılaştırma. " +
+                "Bugünden itibaren ekran süresi ve molalar kaydediliyor, böylece raporlar geçmiş verilerle açılacak.")),
+            new("settings", "Ayarlar", SymbolRegular.Settings24, _ => new SettingsViewModel(settings, sp.GetRequiredService<AdvancedSensorsService>())),
+        ];
+    }
+
+    public void ShowMainWindow()
+    {
+        if (_services is null) return;
+        if (_mainWindow is null)
+        {
+            var vm = new MainViewModel(CreateNavItems());
+            _mainWindow = new MainWindow(vm);
+            _mainWindow.Closed += (_, _) =>
+            {
+                vm.Dispose();
+                _mainWindow = null;
+                _services?.GetService<MonitoringService>()?.SetUiVisible(false);
+                // Pencere kapandığında arayüz belleğini geri ver: arka planda düşük bellek hedefi.
+                GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+            };
+            _services.GetRequiredService<MonitoringService>().SetUiVisible(true);
+            _mainWindow.Show();
+        }
+        if (_mainWindow.WindowState == WindowState.Minimized) _mainWindow.WindowState = WindowState.Normal;
+        _mainWindow.Activate();
+        _mainWindow.Topmost = true;  // öne getirme hilesi
+        _mainWindow.Topmost = false;
+        _mainWindow.Focus();
+    }
+
+    private void OnSettingsChanged(Core.Settings.AppSettings s)
+    {
+        _services?.GetRequiredService<ThemeService>().Apply(s.General.Theme);
+        SyncAutoStart(s);
+    }
+
+    /// <summary>Normal modda Windows ile başlama HKCU Run kaydıyla, gelişmiş modda zamanlanmış görevle yapılır.</summary>
+    private static void SyncAutoStart(Core.Settings.AppSettings s)
+    {
+#if DEBUG
+        // Geliştirme derlemesi Windows açılışına bin\Debug yolunu yazmasın. Release/kurulum sürümünde etkindir.
+        _log.LogDebug("DEBUG derlemesi: Windows ile başlatma kaydı atlandı (istenen: {Value})", s.General.StartWithWindows);
+#else
+        try { AutoStart.Set(s.General.StartWithWindows && !s.General.AdvancedSensors, AppPaths.ExePath); }
+        catch (Exception ex) { _log.LogWarning(ex, "Otomatik başlatma kaydı güncellenemedi"); }
+#endif
+    }
+
+    /// <summary>Gelişmiş sensörler açıldıktan sonra: bu örneği kapatıp yönetici görevini başlatır.</summary>
+    public static void RestartElevated()
+    {
+        var app = (App)Current;
+        app.StopServices();
+        if (!LaunchElevatedInstance())
+        {
+            System.Windows.MessageBox.Show("Yönetici olarak yeniden başlatılamadı. Uygulamayı kapatıp yeniden açmayı deneyin.",
+                "PC Sağlık Asistanı", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+        app.Shutdown();
+    }
+
+    /// <summary>Kullanıcının elle açtığını işaretleyip yönetici görevini çalıştırır.</summary>
+    private static bool LaunchElevatedInstance()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.DataDir);
+            File.WriteAllText(AppPaths.ManualLaunchFlag, DateTime.UtcNow.ToString("O"));
+            var ok = ElevatedTask.Run(out var output);
+            _log.LogInformation("Yönetici örneği başlatma: {Ok} {Output}", ok, output);
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Yönetici örneği başlatılamadı");
+            return false;
+        }
+    }
+
+    /// <summary>Son 60 sn içinde bırakılmış "elle açıldı" işaretini okur ve siler.</summary>
+    private static bool ConsumeManualLaunchFlag()
+    {
+        try
+        {
+            if (!File.Exists(AppPaths.ManualLaunchFlag)) return false;
+            var fresh = DateTime.UtcNow - File.GetLastWriteTimeUtc(AppPaths.ManualLaunchFlag) < TimeSpan.FromSeconds(60);
+            File.Delete(AppPaths.ManualLaunchFlag);
+            return fresh;
+        }
+        catch { return false; }
+    }
+
+    private void ExitApplication()
+    {
+        _log.LogInformation("Kullanıcı çıkış yaptı");
+        Shutdown();
+    }
+
+    private bool _stopped;
+
+    private void StopServices()
+    {
+        if (_stopped || _services is null) return;
+        _stopped = true;
+        try
+        {
+            _mainWindow?.Close();
+            _services.GetService<TrayService>()?.Dispose();
+            var monitor = _services.GetService<MonitoringService>();
+            monitor?.Stop();
+            monitor?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Kapanış sırasında hata");
+        }
+        if (_ownsInstance)
+        {
+            SingleInstance.Release();
+            _ownsInstance = false;
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        StopServices();
+        Log.Information("Kapandı (çıkış kodu {Code})", e.ApplicationExitCode);
+        Log.CloseAndFlush();
+        base.OnExit(e);
+    }
+
+    private static void ConfigureLogging()
+    {
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Debug()
+            .WriteTo.File(Path.Combine(AppPaths.LogsDir, "pcsaglik-.log"),
+                rollingInterval: RollingInterval.Day,
+                retainedFileCountLimit: 7,
+                fileSizeLimitBytes: 5 * 1024 * 1024,
+                rollOnFileSizeLimit: true,
+                shared: true,
+                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
+            .CreateLogger();
+    }
+
+    /// <summary>Beklenmeyen hatalar günlüğe yazılır; arayüz hataları uygulamayı kapatmaz.</summary>
+    private void HookGlobalExceptionHandlers()
+    {
+        DispatcherUnhandledException += (_, e) =>
+        {
+            Log.Error(e.Exception, "Arayüzde beklenmeyen hata");
+            e.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            Log.Fatal(e.ExceptionObject as Exception, "Yakalanmamış hata (sonlanıyor: {Terminating})", e.IsTerminating);
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Error(e.Exception, "Gözlemlenmemiş görev hatası");
+            e.SetObserved();
+        };
+    }
+}

@@ -1,0 +1,121 @@
+using Microsoft.Data.Sqlite;
+using PcSaglik.Core.Ergonomics;
+using PcSaglik.Core.Monitoring;
+
+namespace PcSaglik.Data;
+
+/// <summary>Ölçüm özetleri, hatırlatma olayları, kullanım oturumları ve molalar.</summary>
+public sealed class HistoryRepository(Database db)
+{
+    public void InsertMinute(MinuteAggregate m)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            INSERT OR REPLACE INTO metrics_minute(ts, cpu, ram, gpu, cpu_temp, cpu_temp_max, gpu_temp, disk_bps, net_bps, active_seconds, samples)
+            VALUES ($ts, $cpu, $ram, $gpu, $ct, $ctm, $gt, $disk, $net, $act, $n);
+            """;
+        cmd.Parameters.AddWithValue("$ts", Database.ToUnix(m.MinuteStartUtc));
+        cmd.Parameters.AddWithValue("$cpu", (object?)m.Cpu ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ram", (object?)m.Ram ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$gpu", (object?)m.Gpu ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ct", (object?)m.CpuTemp ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$ctm", (object?)m.CpuTempMax ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$gt", (object?)m.GpuTemp ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$disk", (object?)m.DiskBytesPerSec ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$net", (object?)m.NetBytesPerSec ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$act", m.ActiveSeconds);
+        cmd.Parameters.AddWithValue("$n", m.Samples);
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Belirtilen zamandan bu yana etkin ekran süresi (sn).</summary>
+    public long GetActiveSecondsSince(DateTime since)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(SUM(active_seconds), 0) FROM metrics_minute WHERE ts >= $since;";
+        cmd.Parameters.AddWithValue("$since", Database.ToUnix(since));
+        return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
+    public void AddReminderEvent(DateTime at, ReminderKind kind, ReminderOutcome outcome, double tier = 0)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO reminder_events(ts, kind, outcome, tier) VALUES ($ts, $k, $o, $t);";
+        cmd.Parameters.AddWithValue("$ts", Database.ToUnix(at));
+        cmd.Parameters.AddWithValue("$k", kind.ToString());
+        cmd.Parameters.AddWithValue("$o", outcome.ToString());
+        cmd.Parameters.AddWithValue("$t", tier);
+        cmd.ExecuteNonQuery();
+    }
+
+    public void AddSession(DateTime start, DateTime end)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO usage_sessions(start_ts, end_ts) VALUES ($s, $e);";
+        cmd.Parameters.AddWithValue("$s", Database.ToUnix(start));
+        cmd.Parameters.AddWithValue("$e", Database.ToUnix(end));
+        cmd.ExecuteNonQuery();
+    }
+
+    public void AddBreak(DateTime at, BreakSource source)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO breaks(ts, source) VALUES ($ts, $s);";
+        cmd.Parameters.AddWithValue("$ts", Database.ToUnix(at));
+        cmd.Parameters.AddWithValue("$s", source.ToString());
+        cmd.ExecuteNonQuery();
+    }
+
+    public int CountBreaksSince(DateTime since)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        // Uyku dönüşleri de moladır; sayılır.
+        cmd.CommandText = "SELECT COUNT(*) FROM breaks WHERE ts >= $since;";
+        cmd.Parameters.AddWithValue("$since", Database.ToUnix(since));
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    public TimeSpan LongestSessionSince(DateTime since)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(MAX(end_ts - start_ts), 0) FROM usage_sessions WHERE start_ts >= $since;";
+        cmd.Parameters.AddWithValue("$since", Database.ToUnix(since));
+        return TimeSpan.FromSeconds(Convert.ToInt64(cmd.ExecuteScalar()));
+    }
+
+    public Dictionary<ReminderOutcome, int> CountReminderOutcomesSince(DateTime since)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT outcome, COUNT(*) FROM reminder_events WHERE ts >= $since GROUP BY outcome;";
+        cmd.Parameters.AddWithValue("$since", Database.ToUnix(since));
+        using var r = cmd.ExecuteReader();
+        var d = new Dictionary<ReminderOutcome, int>();
+        while (r.Read())
+            if (Enum.TryParse<ReminderOutcome>(r.GetString(0), out var o)) d[o] = r.GetInt32(1);
+        return d;
+    }
+
+    /// <summary>Saklama süresi dolan dakikalık ölçümleri siler. Olaylar raporlar için 180 gün tutulur.</summary>
+    public int Cleanup(int minuteRetentionDays)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            DELETE FROM metrics_minute WHERE ts < $m;
+            DELETE FROM reminder_events WHERE ts < $e;
+            DELETE FROM usage_sessions WHERE start_ts < $e;
+            DELETE FROM breaks WHERE ts < $e;
+            """;
+        cmd.Parameters.AddWithValue("$m", Database.ToUnix(DateTime.Now.AddDays(-minuteRetentionDays)));
+        cmd.Parameters.AddWithValue("$e", Database.ToUnix(DateTime.Now.AddDays(-180)));
+        return cmd.ExecuteNonQuery();
+    }
+}
