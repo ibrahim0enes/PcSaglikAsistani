@@ -51,6 +51,11 @@ public sealed class MonitoringService : IDisposable
 
     /// <summary>Her turdan sonra (arka plan iş parçacığında).</summary>
     public event Action? Updated;
+    /// <summary>
+    /// Her turda: zaman, bu turda ekran süresine eklenen saniye (0 = etkin değil) ve etkinlik örneği.
+    /// Uygulama kullanım takibi buna bağlanır (arka plan iş parçacığında).
+    /// </summary>
+    public event Action<DateTime, double, ActivitySample>? Ticked;
     /// <summary>Gösterilmesi gereken hatırlatma (arka plan iş parçacığında).</summary>
     public event Action<ReminderRequest>? ReminderDue;
 
@@ -130,6 +135,8 @@ public sealed class MonitoringService : IDisposable
             if (active) ScreenTimeToday += delta;
 
             var reminder = _engine.Tick(activity);
+            try { Ticked?.Invoke(now, active ? delta.TotalSeconds : 0, activity); }
+            catch (Exception ex) { if (_consecutiveErrors < 3) _log.LogWarning(ex, "Kullanım takibi turunda hata"); }
 
             if (_aggregator.Add(snapshot, active ? delta.TotalSeconds : 0) is { } minute)
                 Db(() => _history!.InsertMinute(minute));
@@ -148,7 +155,7 @@ public sealed class MonitoringService : IDisposable
             if (now - _lastCleanup > TimeSpan.FromHours(24))
             {
                 _lastCleanup = now;
-                Db(() => _history!.Cleanup(_settings.Current.Monitoring.MinuteRetentionDays));
+                Db(() => _history!.Cleanup(_settings.Current.Monitoring.MinuteRetentionDays, _settings.Current.Usage.RetentionDays));
             }
 
             Updated?.Invoke();

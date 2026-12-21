@@ -19,3 +19,9 @@ public interface IActivityProvider
 {
     ActivitySample Sample();
 }
+
+/// <summary>Ön plandaki uygulama (yalnızca uygulama adı; pencere başlığı okunmaz). Okunamazsa null.</summary>
+public interface IForegroundAppProvider
+{
+    Usage.ForegroundApp? GetForegroundApp();
+}

@@ -13,6 +13,10 @@ public sealed record CommandLine
     public bool RemoveElevated { get; init; }
     /// <summary>Windows bildirimine tıklanarak başlatıldı.</summary>
     public bool ToastActivated { get; init; }
+    /// <summary>Kurulum/güncelleme: çalışan örneğe temiz kapanma sinyali gönder ve çık.</summary>
+    public bool Exit { get; init; }
+    /// <summary>Kaldırma: Windows ile başlama kaydını, bildirim kaydını ve (varsa) yönetici görevini temizle.</summary>
+    public bool Uninstall { get; init; }
 
     public static CommandLine Parse(string[] args)
     {
@@ -25,6 +29,8 @@ public sealed record CommandLine
                 case "--elevated-task": cl = cl with { ElevatedTask = true }; break;
                 case "--remove-elevated": cl = cl with { RemoveElevated = true }; break;
                 case "-toastactivated": cl = cl with { ToastActivated = true }; break;
+                case "--exit": cl = cl with { Exit = true }; break;
+                case "--uninstall": cl = cl with { Uninstall = true }; break;
                 case "--setup-elevated" when i + 1 < args.Length: cl = cl with { SetupElevatedForUser = args[++i] }; break;
             }
         }

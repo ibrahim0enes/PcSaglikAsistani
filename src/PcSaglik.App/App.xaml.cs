@@ -17,6 +17,7 @@ using PcSaglik.Platform.Metrics;
 using PcSaglik.Platform.Power;
 using PcSaglik.Platform.Sensors;
 using PcSaglik.Platform.SystemIntegration;
+using PcSaglik.Platform.Usage;
 using Serilog;
 using Wpf.Ui.Controls;
 
@@ -48,6 +49,19 @@ public partial class App : Application
             typeof(App).Assembly.GetName().Version, Elevation.IsElevated, string.Join(' ', e.Args));
 
         // 1) Yardımcı modlar
+        if (args.Exit)
+        {
+            var signalled = SingleInstance.SignalExit();
+            var closed = !signalled || !SingleInstance.IsRunning(TimeSpan.FromSeconds(10));
+            Log.Information("Kapanma isteği: sinyal {Signalled}, kapandı {Closed}", signalled, closed);
+            Shutdown(closed ? 0 : 1);
+            return;
+        }
+        if (args.Uninstall)
+        {
+            Shutdown(UninstallCleanup());
+            return;
+        }
         if (args.SetupElevatedForUser is { } user)
         {
             var ok = ElevatedTask.Register(AppPaths.ExePath, user, out var output);
@@ -124,11 +138,17 @@ public partial class App : Application
         services.GetRequiredService<AutoShutdownService>().Start(Dispatcher);
         monitor.Start();
         services.GetRequiredService<SystemAnalysisService>().Start();
+        services.GetRequiredService<UsageService>().Start(Dispatcher);
         // Windows kapanırken/oturum kapanırken: verileri yaz ve temiz çık (kapanmayı engellemeyiz).
         SessionEnding += (_, _) => { _log.LogInformation("Windows oturumu sonlanıyor"); StopServices(); };
 
-        services.GetRequiredService<TrayService>().Create(ShowMainWindow, reminders.StartBreak, ExitApplication);
-        SingleInstance.ListenForShowRequests(() => Dispatcher.BeginInvoke(ShowMainWindow));
+        services.GetRequiredService<TrayService>().Create(() => ShowMainWindow(), reminders.StartBreak, ExitApplication);
+        SingleInstance.ListenForShowRequests(() => Dispatcher.BeginInvoke(() => ShowMainWindow()));
+        SingleInstance.ListenForExitRequests(() => Dispatcher.BeginInvoke(() =>
+        {
+            _log.LogInformation("Kurulum/kaldırma isteğiyle kapanıyor");
+            Shutdown();
+        }));
 
         if (!startHidden) ShowMainWindow();
         _log.LogInformation("Hazır (pencere {State})", startHidden ? "gizli" : "açık");
@@ -185,6 +205,11 @@ public partial class App : Application
             sp.GetRequiredService<SystemFactsCollector>(), sp.GetRequiredService<CleanupService>(),
             sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<MonitoringService>(),
             sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ILogger<SystemAnalysisService>>()));
+        sc.AddSingleton<IForegroundAppProvider, ForegroundAppProvider>();
+        sc.AddSingleton(sp => new UsageService(
+            sp.GetRequiredService<MonitoringService>(), sp.GetRequiredService<IForegroundAppProvider>(),
+            sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<ToastNotifier>(), sp.GetRequiredService<ILogger<UsageService>>()));
         sc.AddSingleton<TrayService>();
         sc.AddSingleton<AdvancedSensorsService>();
         return sc.BuildServiceProvider();
@@ -204,21 +229,20 @@ public partial class App : Application
         var autoShutdown = sp.GetRequiredService<AutoShutdownService>();
         var analysis = sp.GetRequiredService<SystemAnalysisService>();
         var metrics = sp.GetRequiredService<SystemMetricsProvider>();
+        var usage = sp.GetRequiredService<UsageService>();
         return
         [
             new("overview", "Genel Bakış", SymbolRegular.Home24, nav => new OverviewViewModel(monitor, engine, reminders, settings, autoShutdown, analysis, nav)),
-            new("health", "Sistem Sağlığı", SymbolRegular.DesktopPulse24, nav => new SystemHealthViewModel(monitor, settings, analysis, () => metrics.GpuByPid, nav)),
+            new("health", "Sistem Sağlığı", SymbolRegular.DesktopPulse24, nav => new SystemHealthViewModel(monitor, settings, analysis, history, () => metrics.GpuByPid, nav)),
             new("ergonomics", "Kullanım & Sağlık", SymbolRegular.PersonHeart24, nav => new ErgonomicsViewModel(monitor, engine, reminders, history, settings, nav)),
             new("maintenance", "Bakım", SymbolRegular.Wrench24, _ => new MaintenanceViewModel(analysis, settings, sp.GetRequiredService<ToastNotifier>())),
-            new("reports", "Raporlar", SymbolRegular.DataPie24, _ => new PlaceholderViewModel("Raporlar", "Aşama 4'te geliyor",
-                "Uygulama bazlı ekran süresi, kategoriler (Verimli / Eğlence / İletişim), günlük hedef ve limitler, " +
-                "günlük/haftalık pasta grafik ve zaman çizelgesi, geçen haftayla karşılaştırma. " +
-                "Bugünden itibaren ekran süresi ve molalar kaydediliyor, böylece raporlar geçmiş verilerle açılacak.")),
-            new("settings", "Ayarlar", SymbolRegular.Settings24, _ => new SettingsViewModel(settings, sp.GetRequiredService<AdvancedSensorsService>(), autoShutdown)),
+            new("reports", "Raporlar", SymbolRegular.DataPie24, nav => new ReportsViewModel(usage, settings, nav)),
+            new("settings", "Ayarlar", SymbolRegular.Settings24, _ => new SettingsViewModel(settings, sp.GetRequiredService<AdvancedSensorsService>(), autoShutdown, usage)),
         ];
     }
 
-    public void ShowMainWindow()
+    /// <summary>Ana pencereyi açar; <paramref name="page"/> verilirse o sayfaya gider (ör. bildirimden "reports").</summary>
+    public void ShowMainWindow(string? page = null)
     {
         if (_services is null) return;
         if (_mainWindow is null)
@@ -242,6 +266,7 @@ public partial class App : Application
         _mainWindow.Topmost = true;  // öne getirme hilesi
         _mainWindow.Topmost = false;
         _mainWindow.Focus();
+        if (page is not null && _mainWindow.DataContext is MainViewModel main) main.Navigate(page);
     }
 
     private void OnSettingsChanged(Core.Settings.AppSettings s)
@@ -306,6 +331,45 @@ public partial class App : Application
         catch { return false; }
     }
 
+    /// <summary>
+    /// Kaldırıcı tarafından çağrılır: çalışan örneği kapatır, Windows ile başlama kaydını ve bildirim kaydını siler.
+    /// Gelişmiş sensörler açıldıysa yönetici görevi de silinir; bu yalnızca o durumda yönetici onayı ister.
+    /// Kullanıcı verilerini kaldırıcı ayrıca sorar.
+    /// </summary>
+    private static int UninstallCleanup()
+    {
+        var code = 0;
+        try
+        {
+            if (SingleInstance.SignalExit()) SingleInstance.IsRunning(TimeSpan.FromSeconds(10));
+            AutoStart.Set(false, AppPaths.ExePath);
+            ToastNotifier.Uninstall();
+            if (ElevatedTask.Exists())
+            {
+                // Görev yönetici olarak oluşturulduğu için silmek de yönetici izni ister.
+                using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppPaths.ExePath, "--remove-elevated")
+                {
+                    UseShellExecute = true,
+                    Verb = "runas",
+                });
+                p?.WaitForExit(60_000);
+                if (ElevatedTask.Exists()) code = 2;
+            }
+            Log.Information("Kaldırma temizliği tamamlandı (kod {Code})", code);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            Log.Warning(ex, "Kaldırma: yönetici görevi silinemedi (onay verilmedi)");
+            code = 2;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Kaldırma temizliği başarısız");
+            code = 1;
+        }
+        return code;
+    }
+
     private void ExitApplication()
     {
         _log.LogInformation("Kullanıcı çıkış yaptı");
@@ -324,6 +388,7 @@ public partial class App : Application
             _services.GetService<TrayService>()?.Dispose();
             _services.GetService<AutoShutdownService>()?.Dispose();
             _services.GetService<SystemAnalysisService>()?.Dispose();
+            _services.GetService<UsageService>()?.Dispose();
             var monitor = _services.GetService<MonitoringService>();
             monitor?.Stop();
             monitor?.Dispose();

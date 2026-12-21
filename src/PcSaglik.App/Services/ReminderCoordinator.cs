@@ -29,7 +29,8 @@ public sealed class ReminderCoordinator
     private ReminderPopup? _popup;
     private BreakWindow? _breakWindow;
 
-    public event Action? OpenMainWindowRequested;
+    /// <summary>Pencereyi aç (isteğe bağlı sayfa anahtarıyla, ör. "reports").</summary>
+    public event Action<string?>? OpenMainWindowRequested;
 
     public ReminderCoordinator(MonitoringService monitor, ErgonomicsEngine engine, HistoryRepository? history,
         ToastNotifier toast, SettingsService settings, ILogger<ReminderCoordinator> log)
@@ -47,7 +48,7 @@ public sealed class ReminderCoordinator
         _dispatcher = dispatcher;
         _toast.Initialize();
         _toast.Responded += (k, o, t) => _dispatcher.BeginInvoke(() => OnResponse(k, o, t));
-        _toast.OpenRequested += () => _dispatcher.BeginInvoke(() => OpenMainWindowRequested?.Invoke());
+        _toast.OpenRequested += page => _dispatcher.BeginInvoke(() => OpenMainWindowRequested?.Invoke(page));
         _monitor.ReminderDue += r => _dispatcher.BeginInvoke(() => Show(r));
         _engine.ReminderDeferred += k => Record(k, ReminderOutcome.Deferred);
     }

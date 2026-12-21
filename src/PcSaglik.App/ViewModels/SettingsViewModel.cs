@@ -19,16 +19,21 @@ public sealed record PowerActionOption(PowerAction Value, string Name, bool Avai
 /// <summary>"Son olaylar" listesindeki bir satır.</summary>
 public sealed record PowerEventRow(string Time, string Event, string Detail, bool Test, Core.Models.StatusLevel Level);
 
-/// <summary>Ayarlar: genel, gelişmiş sensörler, sağlıklı kullanım ve otomatik kapatma. Eşikler Aşama 4'te düzenlenebilir olacak.</summary>
+/// <summary>
+/// Ayarlar: genel, gelişmiş sensörler, sağlıklı kullanım, otomatik kapatma, kullanım raporları (kategoriler, hedef/sınırlar,
+/// haftalık özet), durum eşikleri, bakım önerisi eşikleri ve izleme. Tüm eşik ve süreler buradan değiştirilebilir.
+/// </summary>
 public sealed partial class SettingsViewModel : PageViewModel
 {
     private readonly SettingsService _settings;
     private readonly AdvancedSensorsService _advanced;
     private readonly AutoShutdownService _autoShutdown;
+    private readonly UsageService _usage;
     private readonly System.Windows.Threading.DispatcherTimer _statusTimer;
 
-    public SettingsViewModel(SettingsService settings, AdvancedSensorsService advanced, AutoShutdownService autoShutdown)
+    public SettingsViewModel(SettingsService settings, AdvancedSensorsService advanced, AutoShutdownService autoShutdown, UsageService usage)
     {
+        _usage = usage;
         _settings = settings;
         _advanced = advanced;
         _autoShutdown = autoShutdown;
@@ -114,6 +119,58 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty] public partial string? StatusMessage { get; set; }
 
+    // ---- Kullanım raporları ----
+    public IReadOnlyList<DayOption> Days => DayOption.All;
+    public IReadOnlyList<string> Hours { get; } = Enumerable.Range(0, 24).Select(h => $"{h:00}:00").ToList();
+    [ObservableProperty] public partial bool UsTracking { get; set; }
+    [ObservableProperty] public partial bool UsLimitNotify { get; set; }
+    [ObservableProperty] public partial bool UsGoalNotify { get; set; }
+    [ObservableProperty] public partial bool UsWeekly { get; set; }
+    [ObservableProperty] public partial DayOption UsWeeklyDay { get; set; } = DayOption.All[0];
+    [ObservableProperty] public partial string UsWeeklyHour { get; set; } = "10:00";
+    [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<CategoryEditViewModel> Categories { get; set; } = [];
+    [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<NumberSetting> UsageRows { get; set; } = [];
+
+    // ---- Eşikler, bakım, izleme ----
+    [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<NumberSetting> ThresholdRows { get; set; } = [];
+    [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<NumberSetting> MaintenanceRows { get; set; } = [];
+    [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<NumberSetting> MonitoringRows { get; set; } = [];
+
+    [RelayCommand]
+    private void AddCategory()
+    {
+        if (Categories.Count >= 12) { StatusMessage = "En fazla 12 kategori tanımlanabilir."; return; }
+        var used = Categories.Select(c => c.Color.Hex).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var color = UsageSettings.Palette.FirstOrDefault(h => !used.Contains(h)) ?? UsageSettings.Palette[0];
+        var cat = new UsageCategory { Id = "c" + Guid.NewGuid().ToString("N")[..8], Name = "Yeni kategori", Color = color };
+        // "Diğer" her zaman sonda kalır.
+        Categories.Insert(Math.Max(0, Categories.Count - 1), new CategoryEditViewModel(cat, RemoveCategory));
+    }
+
+    private void RemoveCategory(CategoryEditViewModel c)
+    {
+        if (!c.CanRemove) return;
+        Categories.Remove(c);
+        StatusMessage = $"'{c.Name}' kaldırılacak; bu kategorideki uygulamalar 'Diğer'e geçer. Uygulamak için Kaydet'e basın.";
+    }
+
+    [RelayCommand]
+    private async Task DeleteUsageHistoryAsync()
+    {
+        var confirm = await new WpfUiMessageBox
+        {
+            Title = "Uygulama kullanım geçmişi silinsin mi?",
+            Content = "Hangi uygulamada ne kadar zaman geçirdiğine dair tüm kayıtlar kalıcı olarak silinir. Ekran süresi toplamları, " +
+                      "molalar, ölçümler ve ayarların (kategori eşleştirmeleri dahil) korunur. Bu işlem geri alınamaz.",
+            PrimaryButtonText = "Kalıcı olarak sil",
+            CloseButtonText = "Vazgeç",
+            MaxWidth = 560,
+        }.ShowDialogAsync();
+        if (confirm != WpfUiMessageBoxResult.Primary) return;
+        _usage.DeleteHistory();
+        StatusMessage = "Uygulama kullanım geçmişi silindi.";
+    }
+
     private void Load(AppSettings s)
     {
         SelectedTheme = Themes.First(t => t.Value == s.General.Theme);
@@ -155,6 +212,19 @@ public sealed partial class SettingsViewModel : PageViewModel
         AsBlockPowerRequests = a.BlockOnPowerRequests;
         AsBlockUpdate = a.BlockOnWindowsUpdate;
         AsExceptionApps = string.Join(", ", a.ExceptionApps);
+
+        var u = s.Usage;
+        UsTracking = u.TrackingEnabled;
+        UsLimitNotify = u.LimitNotifications;
+        UsGoalNotify = u.GoalNotifications;
+        UsWeekly = u.WeeklySummaryEnabled;
+        UsWeeklyDay = DayOption.All.First(d => d.Value == u.WeeklySummaryDay);
+        UsWeeklyHour = $"{u.WeeklySummaryHour:00}:00";
+        Categories = new(u.Categories.Select(c => new CategoryEditViewModel(c, RemoveCategory)));
+        UsageRows = SettingRowFactory.Usage(u);
+        ThresholdRows = SettingRowFactory.Thresholds(s.Thresholds);
+        MaintenanceRows = SettingRowFactory.Maintenance(s.Maintenance);
+        MonitoringRows = SettingRowFactory.Monitoring(s.Monitoring);
     }
 
     private void RefreshAutoShutdownLive()
@@ -263,6 +333,19 @@ public sealed partial class SettingsViewModel : PageViewModel
             a.BlockOnPowerRequests = AsBlockPowerRequests;
             a.BlockOnWindowsUpdate = AsBlockUpdate;
             a.ExceptionApps = AsExceptionApps.Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries).ToList();
+
+            var u = s.Usage;
+            u.TrackingEnabled = UsTracking;
+            u.LimitNotifications = UsLimitNotify;
+            u.GoalNotifications = UsGoalNotify;
+            u.WeeklySummaryEnabled = UsWeekly;
+            u.WeeklySummaryDay = UsWeeklyDay.Value;
+            if (int.TryParse(UsWeeklyHour.Split(':')[0], out var hour)) u.WeeklySummaryHour = hour;
+            u.Categories = Categories.Select(c => c.ToModel()).ToList();
+            SettingRowFactory.Apply(UsageRows, u);
+            SettingRowFactory.Apply(ThresholdRows, s.Thresholds);
+            SettingRowFactory.Apply(MaintenanceRows, s.Maintenance);
+            SettingRowFactory.Apply(MonitoringRows, s.Monitoring);
         });
         Load(_settings.Current); // normalleştirilmiş değerleri göster
         StatusMessage = $"Ayarlar kaydedildi ({DateTime.Now:HH:mm:ss}).";
@@ -275,6 +358,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         // Gelişmiş sensör durumu sistemdeki görevle bağlantılı olduğu için burada değiştirilmez.
         defaults.General.AdvancedSensors = _settings.Current.General.AdvancedSensors;
         defaults.AutoShutdown.PausedUntil = _settings.Current.AutoShutdown.PausedUntil;
+        // Uygulama → kategori eşleştirmeleri kullanıcının emeğidir; varsayılanlara dönüşte korunur.
+        defaults.Usage.AppCategories = new(_settings.Current.Usage.AppCategories);
         Load(defaults);
         AdvancedEnabled = _settings.Current.General.AdvancedSensors;
         StatusMessage = "Varsayılan değerler yüklendi. Uygulamak için Kaydet'e basın.";

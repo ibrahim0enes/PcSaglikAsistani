@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:PcSaglik.App.ViewModels"
+             xmlns:charts="clr-namespace:PcSaglik.App.Controls"
              xmlns:c="clr-namespace:PcSaglik.App.Controls"
              xmlns:h="clr-namespace:PcSaglik.Core.Health;assembly=PcSaglik.Core"
              xmlns:m="clr-namespace:PcSaglik.Core.Models;assembly=PcSaglik.Core">
@@ -169,11 +170,46 @@
                 <ItemsControl ItemsSource="{Binding Hardware}" ItemTemplate="{StaticResource InfoRowTemplate}" />
             </Border>
 
-            <TextBlock Text="Son 24 saat ve 7 gün" Style="{StaticResource SectionTitle}" />
+            <DockPanel>
+                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentBar}" VerticalAlignment="Bottom" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource SegmentButton}" Content="24 saat" GroupName="trend" IsChecked="{Binding TrendIs24h}" />
+                        <RadioButton Style="{StaticResource SegmentButton}" Content="7 gün" GroupName="trend" IsChecked="{Binding TrendIs7d}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="Son 24 saat ve 7 gün" Style="{StaticResource SectionTitle}" />
+            </DockPanel>
             <Border Style="{StaticResource CardBorder}">
                 <StackPanel>
                     <ItemsControl ItemsSource="{Binding Trends}" ItemTemplate="{StaticResource InfoRowTemplate}" />
-                    <TextBlock Text="Ayrıntılı 24 saat / 7 gün grafikleri Aşama 4'te eklenecek." Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                    <TextBlock Text="Henüz grafik için yeterli ölçüm yok. Uygulama çalıştıkça dakikalık özetler birikir (7 gün saklanır)."
+                               Style="{StaticResource Caption}" Margin="0,8,0,0" Visibility="{Binding HasTrendData, Converter={StaticResource InvertBoolToVis}}" />
+                    <StackPanel Visibility="{Binding HasTrendData, Converter={StaticResource BoolToVis}}">
+                        <DockPanel Margin="0,14,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Rectangle Width="10" Height="3" Fill="#4C8BF5" VerticalAlignment="Center" /><TextBlock Text="İşlemci" Style="{StaticResource Caption}" Margin="5,0,12,0" />
+                                <Rectangle Width="10" Height="3" Fill="#A970FF" VerticalAlignment="Center" /><TextBlock Text="Bellek" Style="{StaticResource Caption}" Margin="5,0,12,0" />
+                                <Rectangle Width="10" Height="3" Fill="#3BA55D" VerticalAlignment="Center" /><TextBlock Text="Ekran kartı" Style="{StaticResource Caption}" Margin="5,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="Yük (%)" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <charts:LineChart Height="180" Margin="0,8,0,0" Series="{Binding LoadSeries}" XLabels="{Binding TrendXLabels}"
+                                          PointLabels="{Binding TrendPointLabels}" Minimum="0" Maximum="100" Unit="%" AnimationKey="{Binding TrendAnimationKey}" />
+                        <DockPanel Margin="0,16,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Rectangle Width="10" Height="3" Fill="#4C8BF5" VerticalAlignment="Center" /><TextBlock Text="CPU" Style="{StaticResource Caption}" Margin="5,0,12,0" />
+                                <Rectangle Width="10" Height="3" Fill="#E8833A" VerticalAlignment="Center" /><TextBlock Text="GPU" Style="{StaticResource Caption}" Margin="5,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="Sıcaklık (°C)" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding TempNote}" Style="{StaticResource Caption}" Visibility="{Binding TempNote, Converter={StaticResource EmptyToCollapsed}}" />
+                        <charts:LineChart Height="180" Margin="0,8,0,0" Series="{Binding TempSeries}" XLabels="{Binding TrendXLabels}"
+                                          PointLabels="{Binding TrendPointLabels}" Thresholds="{Binding TempThresholds}" Minimum="20" Maximum="NaN"
+                                          Unit="°" AnimationKey="{Binding TrendAnimationKey}"
+                                          Visibility="{Binding HasTempData, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="Boşluklar bilgisayarın kapalı veya uykuda olduğu zamanlardır. Üzerine gelerek değerleri görebilirsin."
+                                   Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

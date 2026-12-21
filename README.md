@@ -3,9 +3,10 @@
 Bilgisayarı verimli ve sağlıklı kullanmaya yardım eden, sistem tepsisinde hafifçe çalışan bir Windows 10/11 uygulaması.
 Arayüz Türkçedir. **Tüm veriler bu bilgisayarda kalır, internete hiçbir veri gönderilmez.**
 
-> Durum: **Aşama 3 tamam.** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli otomatik
-> kapatma, "Neden?" açıklamalı Sistem Sağlığı, genişletilmiş Sağlık Skoru ve onaylı tek tık işlemli Bakım ekranı.
-> Aşama 4: raporlar, grafikler, ayar ekranının tamamlanması + kurulum dosyası.
+> Durum: **Aşama 4 tamam (sürüm 1.0.0).** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli
+> otomatik kapatma, "Neden?" açıklamalı Sistem Sağlığı ve 24 saat / 7 gün grafikleri, Sağlık Skoru, onaylı tek tık işlemli
+> Bakım ekranı, uygulama bazlı kullanım raporları (kategoriler, hedef/sınırlar, haftalık özet), tüm eşiklerin düzenlenebildiği
+> Ayarlar ekranı ve kurulum dosyası.
 
 ## Gereksinimler
 
@@ -29,6 +30,8 @@ Komut satırı bayrakları:
 | `--autostart` | Pencere açmadan, yalnızca tepside başlar (Windows açılışı bu bayrağı kullanır) |
 | `--elevated-task` | Gelişmiş sensörler görevinin kullandığı bayrak (elle kullanmayın) |
 | `--setup-elevated <kullanıcı>` / `--remove-elevated` | Yalnızca yönetici görevini oluşturan/silen yardımcı modlar |
+| `--exit` | Çalışan örneği temiz kapatır (kurulum/güncelleme kullanır) |
+| `--uninstall` | Windows ile başlama ve bildirim kaydını, varsa yönetici görevini siler (kaldırıcı kullanır) |
 
 ## Test
 
@@ -36,10 +39,12 @@ Komut satırı bayrakları:
 dotnet test --project tests/PcSaglik.Core.Tests
 ```
 
-73 birim testi; ergonomi motorunu (mola algılama, rahatsız etmeme, erteleme, uzun kullanım kademeleri, uyku dönüşü),
+97 birim testi; ergonomi motorunu (mola algılama, rahatsız etmeme, erteleme, uzun kullanım kademeleri, uyku dönüşü),
 otomatik kapatma motorunu (eşik ortalamaları, engeller, gece aralığı, iptal/erteleme/duraklatma, tek seferlik uygulama,
 uyku dönüşü, test modu), bakım önerilerini (her kural, öncelik sırası, risk seviyeleri, eksik veri), "Neden?" açıklamalarını,
-Sağlık Skorunu (disk/pil/güncelleme dahil), dakikalık özetleri ve ayar doğrulamasını kapsar.
+Sağlık Skorunu (disk/pil/güncelleme dahil), dakikalık özetleri, ayar doğrulamasını, kullanım raporlarını (dönemler,
+karşılaştırma, zaman çizelgesi, hedef/sınır günleri, öne çıkanlar), sınır/hedef uyarılarını, haftalık özet zamanlamasını
+ve grafik verisinin doldurulmasını kapsar.
 
 ### Aşama 1'i elle test etme
 
@@ -114,7 +119,8 @@ nedeniyle `data.db` → `power_events` tablosuna ve günlük dosyasına yazılı
   Liste tek bir sistem çağrısıyla (`NtQuerySystemInformation`) ve yalnızca bu ekran açıkken ölçülür.
 - **Donanım ve güncellemeler:** disk sağlığı (Windows'un bildirdiği SMART durumu), pil sağlığı (tasarım/tam şarj kapasitesi),
   son Windows güncellemesi, bekleyen yeniden başlatma, ekran kartı sürücü tarihleri.
-- **Son 24 saat / 7 gün:** dakikalık özetlerden sıcaklık, yük ve bellek ortalamaları (grafikler Aşama 4'te).
+- **Son 24 saat / 7 gün:** dakikalık özetlerden sıcaklık, yük ve bellek ortalamaları; CPU/RAM/GPU yükü ve sıcaklık grafikleri
+  (Dikkat/Kritik eşik çizgileriyle, üzerine gelince değer). Bilgisayarın kapalı olduğu aralıklar boşluk olarak çizilir.
 
 **Sağlık Skoru** artık disk sağlığı, pil sağlığı, Windows güncellemeleri ve 7 günlük sıcaklık geçmişini de içerir.
 Okunamayan kalem puan düşürmez, "Veri yok" olarak görünür.
@@ -159,6 +165,48 @@ elle de taranabilir.
    şeyi silmez. Temizlik yapılırsa sonuç ve "Son bakım işlemleri" listesi güncellenir.
 4. Genel Bakış → "Öne çıkan öneriler" en önemli 3 öneriyi gösterir; **Ayrıntılar** ilgili ekrana gider.
 
+## Kullanım raporları (Aşama 4)
+
+**Ne kaydedilir?** Her ölçümde ön plandaki pencerenin **yalnızca uygulama adı** (`chrome`, `code` gibi işlem adı) ve
+o dakikada kaç saniye kullanıldığı. Pencere başlıkları, ziyaret edilen siteler, belge adları ve klavye içeriği **kaydedilmez**.
+Bu yüzden tarayıcılar site bazında ayrılmaz, varsayılan olarak "Diğer" kategorisindedir. Süre, ekran süresiyle aynı "etkin
+kullanım" tanımıyla sayılır: son 2 dk içinde girdi olmalı ya da tam ekran video/oyun açık olmalı. Kilit ekranı sayılmaz.
+Ayarlar → Kullanım raporları'ndan kapatılabilir; geçmiş tek tıkla (onaylı) silinebilir.
+
+**Raporlar ekranı**
+- **Günlük / Haftalık** (hafta Pazartesi başlar), önceki/sonraki dönem, "Bugün" düğmesi.
+- Ekran süresi ve **karşılaştırma**: bugün → dünün aynı saatine kadar; bu hafta → geçen haftanın aynı dönemine; geçmiş
+  dönemler → bir önceki tam dönem. Önceki dönemde 10 dk'dan az veri varsa yüzde gösterilmez.
+- **Pasta grafik** (kategoriler), kategori listesi: hedef ilerlemesi / sınıra kalan süre, haftalıkta sınırın aşıldığı gün sayısı.
+- Mola sayısı, en uzun kesintisiz oturum, hatırlatmalara verilen yanıtlar.
+- **Zaman çizelgesi**: günlükte saat saat, haftalıkta gün gün, kategori renkli yığılmış sütunlar.
+- **Öne çıkanlar**: değişim, en çok kullanılan uygulama/kategori, hedef ve sınırlar, mola sıklığı, uzun oturumlar, gece kullanımı.
+  Genel bilgilendirmedir, tıbbi tavsiye değildir.
+- **Uygulamalar**: süre ve pay; her uygulamanın kategorisi listeden değiştirilebilir ("öneri" etiketi = hazır eşleştirme).
+
+**Kategoriler:** Verimli, Eğlence, İletişim, Diğer (+ en fazla 8 özel). ~130 yaygın uygulama hazır eşleştirmelidir
+(VS Code, Office, Steam, Spotify, Discord, Teams…). Listede olmayan ve tam ekran oyun olarak algılanan uygulamalar Eğlence sayılır.
+
+**Uyarılar (nazik, Windows bildirimi):** kategori sınırına ulaşınca bir kez, 1 saat daha aşılınca bir kez daha; hedefe ulaşınca
+bir tebrik; isteğe bağlı toplam ekran süresi sınırı. Tam ekran/oyun/toplantıda bekletilir. Bildirimdeki "Raporu aç" Raporlar
+ekranını açar.
+
+**Haftalık özet:** önceki haftanın (Pzt–Paz) toplamı, değişim, mola sayısı, en uzun oturum ve en çok kullanılan uygulama.
+Varsayılan Pazartesi 10:00'dan sonraki ilk kullanımda bir kez; bilgisayar o gün kapalıysa sonraki açılışta gösterilir.
+
+### Aşama 4'ü elle test etme
+
+1. Uygulamayı açın, birkaç dakika farklı uygulamalar (ör. VS Code, tarayıcı, Discord) kullanın. Raporlar ekranı dakikada bir
+   yenilenir; pasta grafik, kategoriler, zaman çizelgesi ve uygulama listesi dolar. Grafiklerin üzerine gelince ayrıntı görünür.
+2. Uygulamalar listesinde bir uygulamanın kategorisini değiştirin: pasta grafik ve kategori toplamları hemen güncellenir.
+3. **Sınır uyarısı (hızlı):** Ayarlar → Kullanım raporları → Diğer kategorisine 15 dk sınır koyun → Kaydet. Tarayıcıda 15 dk
+   geçirince nazik bir bildirim gelir. Aynı gün ikinci kez yalnızca 1 saat sonra gelir.
+4. **Haftalık özet:** Ayarlar'da gün/saati şu anki saatin öncesine alın. Önceki haftada en az 10 dk kayıt varsa 5 dk içinde
+   bildirim gelir (haftada bir kez; tekrar denemek için `data.db` → `app_state` → `weekly_summary_last_week` silinebilir).
+5. **Grafikler:** Sistem Sağlığı → "Son 24 saat / 7 gün" → 24 saat / 7 gün geçişi; yük ve sıcaklık grafikleri, eşik çizgileri.
+6. **Ayarlar:** eşikleri değiştirin (ör. Bellek: Dikkat → %50) → Kaydet. Genel Bakış'taki renkler ve Sağlık Skoru hemen değişir.
+   "Varsayılanlara dön" uygulama-kategori eşleştirmelerinizi korur.
+
 ## Gelişmiş sensörler (CPU sıcaklığı, fanlar)
 
 CPU sıcaklığı ve fan hızları donanıma doğrudan erişim gerektirir; Windows bunu yalnızca yönetici iznine açar.
@@ -188,12 +236,13 @@ gerektirmez.
 | Günlükler (7 gün) | `%LOCALAPPDATA%\PcSaglikAsistani\logs\` |
 
 - Klavye/fare kancası kurulmaz; yalnızca **son girdinin zamanı** (`GetLastInputInfo`) okunur.
-- Pencere başlıkları kaydedilmez.
+- Pencere başlıkları kaydedilmez. Kullanım raporları için yalnızca ön plandaki uygulamanın adı ve süresi kaydedilir
+  (bkz. Kullanım raporları); kapatılabilir ve silinebilir.
 - Sistem taraması yalnızca okur: disk sağlığı ve sürücüler WMI'dan, pil Windows'un pil raporundan, güncelleme geçmişi
   Windows Update API'sinden, başlangıç uygulamaları kayıt defterinden **okunarak** alınır. Hiçbir şey internete gönderilmez.
 - Mikrofon için yalnızca Windows'un "şu an kullanımda mı" kaydı okunur (toplantı algılama); ses kaydedilmez.
 - Ses çalıyor mu? sorusu için yalnızca çıkış aygıtlarının anlık seviyesi (0–1) okunur; ses içeriği okunmaz.
-- Dakikalık ölçüm özetleri 7 gün; hatırlatma, mola, kapatma ve bakım olayları 180 gün saklanır.
+- Dakikalık ölçüm özetleri 7 gün, uygulama kullanımı 90 gün; hatırlatma, mola, kapatma ve bakım olayları 180 gün saklanır.
 - Bozuk ayar dosyası `settings.json.bozuk-<tarih>.json` olarak yedeklenir ve varsayılanlarla devam edilir.
 
 ## Ölçülen kaynak kullanımı (Debug derlemesi)
@@ -205,7 +254,8 @@ Test makinesi: 32 iş parçacıklı CPU, RTX 4080 Laptop + Intel iGPU.
 | Yalnızca tepside | **67 MB** | 150 MB | tek çekirdeğin %0,57'si (toplamın %0,02'si) |
 | Tepside + otomatik kapatma engel denetimleri sürekli | 73 MB | — | tek çekirdeğin %0,52'si |
 | Tepside, sistem taramasından sonra (Aşama 3) | 60–62 MB | — | tek çekirdeğin %0,4'ü; taramanın kendisi ~4 sn CPU |
-| Pencere açık | 98 MB | 205 MB | tek çekirdeğin ~%2,8'i |
+| Yalnızca tepside, kullanım takibi açık (Aşama 4) | **60 MB** | — | tek çekirdeğin %0,68'i (toplamın %0,02'si) |
+| Pencere açık | 98–100 MB | 205 MB | tek çekirdeğin ~%2–4'ü |
 
 \* Çalışma kümesi, diğer işlemlerle paylaşılan Windows/.NET DLL'lerini de sayar. Görev Yöneticisi'nin "Bellek" sütunu özel belleğe yakındır.
 
@@ -220,11 +270,16 @@ sonra çöp toplayıcı bir kez "agresif" modda çalıştırılarak bellek işle
 ```
 src/
   PcSaglik.Core      Saf iş mantığı (Windows'a bağımlı değil, test edilir): ayarlar, ergonomi motoru, sağlık skoru, özetleme,
-                     otomatik kapatma motoru, bakım önerileri, "Neden?" açıklamaları, işlem kataloğu
+                     otomatik kapatma motoru, bakım önerileri, "Neden?" açıklamaları, işlem kataloğu, kullanım raporu
+                     oluşturucu, sınır/hedef uyarıları, haftalık özet, uygulama kategorileri
   PcSaglik.Platform  Windows uygulamaları: P/Invoke, PDH sayaçları, LibreHardwareMonitor, etkinlik, zamanlanmış görev,
-                     güç işlemleri, işlem örnekleyici, sistem bilgisi okuyucu (WMI, pil raporu, Windows Update), güvenli temizlik
+                     güç işlemleri, işlem örnekleyici, sistem bilgisi okuyucu (WMI, pil raporu, Windows Update), güvenli temizlik,
+                     ön plandaki uygulama (yalnızca işlem adı)
   PcSaglik.Data      SQLite şeması (sürümlü geçişler) ve depolar
-  PcSaglik.App       WPF + WPF-UI arayüzü, tepsi, bildirimler, izleme döngüsü
+  PcSaglik.App       WPF + WPF-UI arayüzü, tepsi, bildirimler, izleme döngüsü, kütüphanesiz grafik denetimleri
+                     (halka, yığılmış sütun, çizgi; tema renkleriyle, animasyonlu)
+installer/           Inno Setup kurulum betiği
+build.ps1            Test + yayımlama + kurulum dosyası
 tests/
   PcSaglik.Core.Tests  xUnit v3
 ```
@@ -232,6 +287,9 @@ tests/
 - **Tek izleme döngüsü** (`MonitoringService`): ölç → ergonomi motorunu besle → dakikalık özet → arayüzü bilgilendir.
   `AutoShutdownService` aynı turlara bağlanır, engelleri toplar ve kararı saf `AutoShutdownEngine`'e (Core) bırakır.
   Hiçbir ölçüm hatası döngüyü durdurmaz; okunamayan değerler "Veri yok" olur.
+- **Kullanım** (`UsageService`): izleme döngüsünün her turunda ön plandaki uygulamaya etkin saniyeleri ekler, dakikada bir
+  `app_usage` tablosuna yazar, 30 sn'de bir sınır/hedefleri, 5 dk'da bir haftalık özeti denetler. Raporu saf
+  `UsageReportBuilder` (Core) üretir.
 - **Sistem analizi** (`SystemAnalysisService`): yavaş değişen bilgileri arka planda toplar (`SystemFacts`), Sağlık Skoruna verir
   ve önerileri saf `MaintenanceAdvisor`'a (Core) ürettirir.
 - **Bildirimler:** Basit hatırlatmalar Windows toast bildirimidir. Uzun kullanım uyarıları (olası sonuçlar + esneme rehberi)
@@ -241,14 +299,39 @@ tests/
 Kullanılan paketler: WPF-UI 4.3 (MIT), H.NotifyIcon.Wpf (MIT), CommunityToolkit.Mvvm (MIT), LibreHardwareMonitorLib (MPL-2.0),
 Microsoft.Data.Sqlite (MIT), Microsoft.Toolkit.Uwp.Notifications (MIT), System.Management (MIT), Serilog (Apache-2.0), xUnit v3 (Apache-2.0).
 
-## .exe oluşturma
+## .exe ve kurulum dosyası oluşturma
 
-Tek dosyalık, .NET kurulumu gerektirmeyen sürüm:
+Hepsi tek komut (testler → yayımlama → kurulum dosyası):
 
 ```powershell
-dotnet publish src/PcSaglik.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+.\build.ps1
 ```
 
-Çıktı: `publish\PcSaglikAsistani.exe`. Kurulum dosyası (Inno Setup) Aşama 4'te eklenecek.
+| Çıktı | Açıklama |
+|---|---|
+| `publish\app\` | .NET kurulumu gerektirmeyen (self-contained, ReadyToRun) uygulama klasörü, ~207 MB |
+| `publish\portable\PcSaglikAsistani.exe` | `-Portable` ile: tek dosyalık taşınabilir sürüm, ~72 MB |
+| `installer\Output\PcSaglikAsistani-Kurulum-1.0.0.exe` | Kurulum dosyası (Inno Setup 6 kuruluysa), ~59 MB |
+
+`-SkipTests` testleri atlar. Inno Setup 6 kurulu değilse betik kurulum adımını atlayıp nasıl kurulacağını yazar:
+
+```powershell
+winget install JRSoftware.InnoSetup
+```
+
+Elle yayımlama (tek dosya):
+
+```powershell
+dotnet publish src/PcSaglik.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish\portable
+```
+
+**Kurulum dosyası** (`installer/PcSaglikAsistani.iss`):
+- **Yönetici izni istemez**; kullanıcının kendi klasörüne (`%LOCALAPPDATA%\Programs\PcSaglikAsistani`) kurar, Başlat menüsü
+  kısayolu ekler (masaüstü kısayolu isteğe bağlı). Türkçe sihirbaz, Windows 10 1809+ x64.
+- Güncellemede çalışan sürüm `--exit` ile **temiz** kapatılır (veriler yazılır); zorla sonlandırılmaz.
+- Kaldırırken `--uninstall` çalışır: Windows ile başlama ve bildirim kaydı silinir. Gelişmiş sensörler açıldıysa yönetici
+  görevi de silinir; bu yalnızca o durumda UAC onayı ister.
+- Son olarak **ayarlar, ölçüm geçmişi ve raporların silinip silinmeyeceği sorulur** (varsayılan: Hayır, veriler kalır).
+- Kurulum dosyası imzalı değildir; ilk çalıştırmada Windows SmartScreen "Tanınmayan uygulama" uyarısı gösterebilir.
 
 Varsayılan ayarlar ve eşikler: [docs/VARSAYILANLAR.md](docs/VARSAYILANLAR.md)

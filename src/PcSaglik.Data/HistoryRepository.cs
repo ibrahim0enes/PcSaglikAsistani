@@ -4,6 +4,7 @@ using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Monitoring;
 using PcSaglik.Core.Power;
 using PcSaglik.Core.Settings;
+using PcSaglik.Core.Usage;
 
 namespace PcSaglik.Data;
 
@@ -107,7 +108,7 @@ public sealed class HistoryRepository(Database db)
     }
 
     /// <summary>Saklama süresi dolan dakikalık ölçümleri siler. Olaylar raporlar için 180 gün tutulur.</summary>
-    public int Cleanup(int minuteRetentionDays)
+    public int Cleanup(int minuteRetentionDays, int usageRetentionDays = 90)
     {
         using var c = db.Open();
         using var cmd = c.CreateCommand();
@@ -118,7 +119,10 @@ public sealed class HistoryRepository(Database db)
             DELETE FROM breaks WHERE ts < $e;
             DELETE FROM power_events WHERE ts < $e;
             DELETE FROM maintenance_events WHERE ts < $e;
+            DELETE FROM app_usage WHERE ts < $u;
+            DELETE FROM usage_alerts WHERE ts < $u;
             """;
+        cmd.Parameters.AddWithValue("$u", Database.ToUnix(DateTime.Now.AddDays(-usageRetentionDays)));
         cmd.Parameters.AddWithValue("$m", Database.ToUnix(DateTime.Now.AddDays(-minuteRetentionDays)));
         cmd.Parameters.AddWithValue("$e", Database.ToUnix(DateTime.Now.AddDays(-180)));
         return cmd.ExecuteNonQuery();
@@ -213,6 +217,185 @@ public sealed class HistoryRepository(Database db)
             list.Add(new PowerEventRecord(Database.FromUnix(r.GetInt64(0)), kind, action, r.GetInt64(3) != 0,
                 r.IsDBNull(4) ? null : r.GetString(4)));
         }
+        return list;
+    }
+
+    // ---------------- Aşama 4: kullanım raporları ve grafikler ----------------
+
+    /// <summary>Bir dakikanın uygulama sürelerini ekler (aynı dakika tekrar yazılırsa toplanır).</summary>
+    public void AddAppUsage(DateTime minuteStart, IReadOnlyDictionary<string, int> secondsByApp)
+    {
+        if (secondsByApp.Count == 0) return;
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            INSERT INTO app_usage(ts, app, seconds) VALUES ($ts, $app, $s)
+            ON CONFLICT(ts, app) DO UPDATE SET seconds = MIN(60, seconds + excluded.seconds);
+            """;
+        var ts = cmd.Parameters.AddWithValue("$ts", Database.ToUnix(minuteStart));
+        var app = cmd.Parameters.AddWithValue("$app", "");
+        var sec = cmd.Parameters.AddWithValue("$s", 0);
+        foreach (var (k, v) in secondsByApp)
+        {
+            if (v <= 0) continue;
+            app.Value = k;
+            sec.Value = Math.Min(60, v);
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    public void UpsertAppInfo(string app, string display, bool isGame)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO app_info(app, display, is_game, last_seen) VALUES ($a, $d, $g, $t)
+            ON CONFLICT(app) DO UPDATE SET display = excluded.display, is_game = MAX(is_game, excluded.is_game), last_seen = excluded.last_seen;
+            """;
+        cmd.Parameters.AddWithValue("$a", app);
+        cmd.Parameters.AddWithValue("$d", display);
+        cmd.Parameters.AddWithValue("$g", isGame ? 1 : 0);
+        cmd.Parameters.AddWithValue("$t", Database.ToUnix(DateTime.Now));
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Bilinen uygulamaların görünen adları ve oyun işaretleri.</summary>
+    public (Dictionary<string, string> Names, HashSet<string> Games) GetAppInfo()
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT app, display, is_game FROM app_info;";
+        using var r = cmd.ExecuteReader();
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var games = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (r.Read())
+        {
+            if (!r.IsDBNull(1)) names[r.GetString(0)] = r.GetString(1);
+            if (r.GetInt64(2) != 0) games.Add(r.GetString(0));
+        }
+        return (names, games);
+    }
+
+    public List<AppUsageSample> GetAppUsage(DateTime from, DateTime to)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT ts, app, seconds FROM app_usage WHERE ts >= $f AND ts < $t;";
+        cmd.Parameters.AddWithValue("$f", Database.ToUnix(from));
+        cmd.Parameters.AddWithValue("$t", Database.ToUnix(to));
+        using var r = cmd.ExecuteReader();
+        var list = new List<AppUsageSample>();
+        while (r.Read()) list.Add(new AppUsageSample(Database.FromUnix(r.GetInt64(0)), r.GetString(1), r.GetInt32(2)));
+        return list;
+    }
+
+    public int CountBreaks(DateTime from, DateTime to)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM breaks WHERE ts >= $f AND ts < $t;";
+        cmd.Parameters.AddWithValue("$f", Database.ToUnix(from));
+        cmd.Parameters.AddWithValue("$t", Database.ToUnix(to));
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    public TimeSpan LongestSession(DateTime from, DateTime to)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(MAX(end_ts - start_ts), 0) FROM usage_sessions WHERE start_ts >= $f AND start_ts < $t;";
+        cmd.Parameters.AddWithValue("$f", Database.ToUnix(from));
+        cmd.Parameters.AddWithValue("$t", Database.ToUnix(to));
+        return TimeSpan.FromSeconds(Convert.ToInt64(cmd.ExecuteScalar()));
+    }
+
+    public Dictionary<ReminderOutcome, int> CountReminderOutcomes(DateTime from, DateTime to)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT outcome, COUNT(*) FROM reminder_events WHERE ts >= $f AND ts < $t GROUP BY outcome;";
+        cmd.Parameters.AddWithValue("$f", Database.ToUnix(from));
+        cmd.Parameters.AddWithValue("$t", Database.ToUnix(to));
+        using var r = cmd.ExecuteReader();
+        var d = new Dictionary<ReminderOutcome, int>();
+        while (r.Read())
+            if (Enum.TryParse<ReminderOutcome>(r.GetString(0), out var o)) d[o] = r.GetInt32(1);
+        return d;
+    }
+
+    public HashSet<string> GetUsageAlerts(DateTime day)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT key FROM usage_alerts WHERE day = $d;";
+        cmd.Parameters.AddWithValue("$d", day.ToString("yyyy-MM-dd"));
+        using var r = cmd.ExecuteReader();
+        var set = new HashSet<string>();
+        while (r.Read()) set.Add(r.GetString(0));
+        return set;
+    }
+
+    public void AddUsageAlert(DateTime at, string key)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT OR IGNORE INTO usage_alerts(day, key, ts) VALUES ($d, $k, $t);";
+        cmd.Parameters.AddWithValue("$d", at.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$k", key);
+        cmd.Parameters.AddWithValue("$t", Database.ToUnix(at));
+        cmd.ExecuteNonQuery();
+    }
+
+    public string? GetState(string key)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT value FROM app_state WHERE key = $k;";
+        cmd.Parameters.AddWithValue("$k", key);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public void SetState(string key, string value)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO app_state(key, value) VALUES ($k, $v) ON CONFLICT(key) DO UPDATE SET value = excluded.value;";
+        cmd.Parameters.AddWithValue("$k", key);
+        cmd.Parameters.AddWithValue("$v", value);
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Kullanıcı isteğiyle tüm uygulama kullanım geçmişini siler (ekran süresi, molalar ve ölçümler korunur).</summary>
+    public void DeleteAppUsageHistory()
+    {
+        using var c = db.Open();
+        Database.Exec(c, "DELETE FROM app_usage; DELETE FROM app_info; DELETE FROM usage_alerts;");
+    }
+
+    /// <summary>
+    /// Grafikler için dilimlenmiş ortalamalar (ör. 24 saat → 5 dk, 7 gün → 1 sa). Veri olmayan dilimler dönmez;
+    /// <see cref="TrendBuilder.Fill"/> ile boşluklar tamamlanır.
+    /// </summary>
+    public List<TrendPoint> GetTrend(DateTime from, TimeSpan bucket)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT ($f + ((ts - $f) / $b) * $b) AS bucket,
+                   AVG(cpu), AVG(ram), AVG(gpu), AVG(cpu_temp), MAX(COALESCE(cpu_temp_max, cpu_temp)), AVG(gpu_temp)
+            FROM metrics_minute WHERE ts >= $f
+            GROUP BY bucket ORDER BY bucket;
+            """;
+        cmd.Parameters.AddWithValue("$f", Database.ToUnix(from));
+        cmd.Parameters.AddWithValue("$b", (long)bucket.TotalSeconds);
+        using var r = cmd.ExecuteReader();
+        var list = new List<TrendPoint>();
+        double? D(int i) => r.IsDBNull(i) ? null : r.GetDouble(i);
+        while (r.Read())
+            list.Add(new TrendPoint(Database.FromUnix(r.GetInt64(0)), D(1), D(2), D(3), D(4), D(5), D(6)));
         return list;
     }
 }

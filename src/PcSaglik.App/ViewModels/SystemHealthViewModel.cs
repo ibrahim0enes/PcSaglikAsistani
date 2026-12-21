@@ -7,6 +7,10 @@ using PcSaglik.Core.Models;
 using PcSaglik.Platform.Analysis;
 using PcSaglik.Platform.Sensors;
 using PcSaglik.Platform.SystemIntegration;
+using PcSaglik.App.Controls;
+using PcSaglik.Core.Monitoring;
+using PcSaglik.Data;
+using System.Windows.Media;
 
 namespace PcSaglik.App.ViewModels;
 
@@ -39,12 +43,17 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
     private readonly ProcessSampler _sampler;
     private readonly System.Windows.Threading.Dispatcher _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
     private IReadOnlyList<ProcessUsage>? _processes;
+    private readonly HistoryRepository? _history;
+    private DateTime _trendsLoaded = DateTime.MinValue;
+    private int _trendVersion;
+    private bool _disposedTrends;
 
     public static IReadOnlyList<string> SortOptions { get; } = ["İşlemci", "Bellek", "Okuma/yazma", "Ekran kartı"];
 
     public SystemHealthViewModel(MonitoringService monitor, SettingsService settings, SystemAnalysisService analysis,
-        Func<IReadOnlyDictionary<int, double>>? gpuByPid, Action<string> navigate) : base(monitor)
+        HistoryRepository? history, Func<IReadOnlyDictionary<int, double>>? gpuByPid, Action<string> navigate) : base(monitor)
     {
+        _history = history;
         _settings = settings;
         _analysis = analysis;
         _navigate = navigate;
@@ -67,6 +76,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
         _processes = _sampler.Sample(); // ilk örnek (oranlar bir sonraki turda)
         RefreshFacts();
         Refresh();
+        if (_trendsLoaded == DateTime.MinValue) LoadTrends();
     }
 
     public string SensorMode { get; }
@@ -87,6 +97,79 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
 
     partial void OnSelectedSortChanged(string value) => UpdateProcessRows();
 
+    // ---- 24 saat / 7 gün grafikleri ----
+    private static readonly Color CpuColor = Color.FromRgb(0x4C, 0x8B, 0xF5);
+    private static readonly Color RamColor = Color.FromRgb(0xA9, 0x70, 0xFF);
+    private static readonly Color GpuColor = Color.FromRgb(0x3B, 0xA5, 0x5D);
+    private static readonly Color GpuTempColor = Color.FromRgb(0xE8, 0x83, 0x3A);
+    private static readonly Color WarnColor = Color.FromRgb(0xF5, 0x9E, 0x0B);
+    private static readonly Color CritColor = Color.FromRgb(0xEF, 0x44, 0x44);
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TrendIs7d))] public partial bool TrendIs24h { get; set; } = true;
+    public bool TrendIs7d { get => !TrendIs24h; set => TrendIs24h = !value; }
+    [ObservableProperty] public partial IReadOnlyList<ChartSeries> LoadSeries { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<ChartSeries> TempSeries { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<string> TrendXLabels { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<string> TrendPointLabels { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<ChartThreshold> TempThresholds { get; set; } = [];
+    [ObservableProperty] public partial object? TrendAnimationKey { get; set; }
+    [ObservableProperty] public partial bool HasTrendData { get; set; }
+    [ObservableProperty] public partial bool HasTempData { get; set; }
+    [ObservableProperty] public partial string TempNote { get; set; } = "";
+
+    partial void OnTrendIs24hChanged(bool value) => LoadTrends();
+
+    private void LoadTrends()
+    {
+        _trendsLoaded = DateTime.Now;
+        if (_history is null) { HasTrendData = false; return; }
+        var is24 = TrendIs24h;
+        var version = ++_trendVersion;
+        var now = DateTime.Now;
+        var bucket = is24 ? TimeSpan.FromMinutes(5) : TimeSpan.FromHours(1);
+        var count = is24 ? 288 : 168;
+        // Dilim sınırına hizala: son dilim şimdiyi içerir.
+        var end = new DateTime(now.Ticks - now.Ticks % bucket.Ticks, now.Kind) + bucket;
+        var from = end - bucket * count;
+        var history = _history;
+        var t = _settings.Current.Thresholds;
+        Task.Run(() => TrendBuilder.Fill(history.GetTrend(from, bucket), from, bucket, count)).ContinueWith(task =>
+        {
+            if (_disposedTrends || version != _trendVersion || task.Exception is not null) return;
+            var pts = task.Result;
+            static double V(double? x) => x ?? double.NaN;
+            var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+            TrendXLabels = pts.Select(p => is24
+                ? p.Start.Minute == 0 && p.Start.Hour % 3 == 0 ? p.Start.ToString("HH:mm") : ""
+                : p.Start.Hour == 0 ? p.Start.ToString("ddd d", tr) : "").ToList();
+            TrendPointLabels = pts.Select(p => is24
+                ? $"{p.Start:HH:mm} – {p.Start + bucket:HH:mm}"
+                : p.Start.ToString("d MMMM dddd, HH:00", tr)).ToList();
+            LoadSeries =
+            [
+                new("İşlemci", CpuColor, pts.Select(p => V(p.Cpu)).ToList(), "%"),
+                new("Bellek", RamColor, pts.Select(p => V(p.Ram)).ToList(), "%"),
+                new("Ekran kartı", GpuColor, pts.Select(p => V(p.Gpu)).ToList(), "%"),
+            ];
+            var cpuTemp = pts.Select(p => V(p.CpuTemp)).ToList();
+            var gpuTemp = pts.Select(p => V(p.GpuTemp)).ToList();
+            var temp = new List<ChartSeries>();
+            if (cpuTemp.Any(v => !double.IsNaN(v))) temp.Add(new("CPU", CpuColor, cpuTemp, " °C"));
+            if (gpuTemp.Any(v => !double.IsNaN(v))) temp.Add(new("GPU", GpuTempColor, gpuTemp, " °C"));
+            TempSeries = temp;
+            TempThresholds =
+            [
+                new(t.CpuTempWarningC, WarnColor, $"Dikkat {t.CpuTempWarningC:0} °C"),
+                new(t.CpuTempCriticalC, CritColor, $"Kritik {t.CpuTempCriticalC:0} °C"),
+            ];
+            HasTrendData = pts.Any(p => p.HasData);
+            HasTempData = temp.Count > 0;
+            TempNote = temp.Count == 0 ? "Sıcaklık verisi yok."
+                : cpuTemp.All(double.IsNaN) ? "CPU sıcaklığı yalnızca gelişmiş sensörlerle (yönetici modu) kaydedilir; burada yalnızca GPU görünüyor." : "";
+            TrendAnimationKey = is24;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
     protected override void Refresh()
     {
         if (Monitor.Latest is not { } s || Monitor.LatestScore is not { } score) return;
@@ -94,6 +177,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
         var m = s.Metrics;
 
         try { _processes = _sampler.Sample() ?? _processes; } catch { /* işlem listesi isteğe bağlı */ }
+        if (DateTime.Now - _trendsLoaded > TimeSpan.FromMinutes(5)) LoadTrends();
         UpdateProcessRows();
 
         Score = score.Value;
@@ -267,6 +351,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
     public override void Dispose()
     {
         _analysis.Changed -= OnAnalysisChanged;
+        _disposedTrends = true;
         base.Dispose();
         _sampler.Dispose();
     }

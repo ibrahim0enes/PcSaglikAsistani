@@ -69,6 +69,31 @@ public sealed class Database
         );
         CREATE INDEX ix_maintenance_events_ts ON maintenance_events(ts);
         """,
+        // v4 (Aşama 4): uygulama bazlı ekran süresi. Yalnızca exe adı saklanır; pencere başlığı ASLA saklanmaz.
+        """
+        CREATE TABLE app_usage(
+            ts INTEGER NOT NULL,              -- dakika başlangıcı, Unix saniye (UTC)
+            app TEXT NOT NULL,                -- küçük harfli exe adı (uzantısız)
+            seconds INTEGER NOT NULL,
+            PRIMARY KEY(ts, app)
+        ) WITHOUT ROWID;
+        CREATE TABLE app_info(
+            app TEXT PRIMARY KEY,
+            display TEXT,                     -- dosya açıklaması, ör. "Google Chrome"
+            is_game INTEGER NOT NULL DEFAULT 0,
+            last_seen INTEGER
+        );
+        CREATE TABLE usage_alerts(
+            day TEXT NOT NULL,                -- yyyy-MM-dd (yerel)
+            key TEXT NOT NULL,
+            ts INTEGER NOT NULL,
+            PRIMARY KEY(day, key)
+        ) WITHOUT ROWID;
+        CREATE TABLE app_state(
+            key TEXT PRIMARY KEY,
+            value TEXT
+        );
+        """,
     ];
 
     public Database(string path, ILogger<Database> log)

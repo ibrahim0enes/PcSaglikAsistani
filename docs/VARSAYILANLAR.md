@@ -15,9 +15,9 @@ aralık dışı değerler otomatik olarak güvenli aralığa çekilir.
 
 | Ayar | Varsayılan | Aralık |
 |---|---|---|
-| Ölçüm aralığı (pencere açık) | 2 sn | 1–30 |
-| Ölçüm aralığı (yalnızca tepside) | 5 sn | 2–60 |
-| Dakikalık özet saklama | 7 gün | 1–90 |
+| Ölçüm aralığı (pencere açık) | 2 sn | 1–10 (arayüz) |
+| Ölçüm aralığı (yalnızca tepside) | 5 sn | 2–30 (arayüz) |
+| Dakikalık özet saklama | 7 gün | 2–90 (arayüz) |
 
 ## Durum eşikleri (Dikkat / Kritik)
 
@@ -92,7 +92,7 @@ girdi yapana kadar yeniden tetiklenmez.
 | `HotMinutesSuggest`: son 7 günde dikkat eşiği üzerinde geçen dakika | 30 dk | 1–10.000 |
 | `SsdWearWarningPercent`: SSD ömür kullanımı (yalnızca yönetici modunda okunur) | %80 | 10–100 |
 
-Bu eşikler şimdilik `settings.json` üzerinden değiştirilebilir; Ayarlar ekranına Aşama 4'te eklenecek.
+Bu eşikler Ayarlar → Bakım önerileri bölümünden değiştirilebilir.
 
 ### Sağlık Skoru kesintileri (Aşama 3 eklemeleri)
 
@@ -113,3 +113,30 @@ Okunamayan kalemler puan düşürmez ("Veri yok").
 | Pil raporu, Windows Update geçmişi, ekran kartı sürücüleri | 12 saatte bir |
 | İşlem listesi ("Neden?" ve uygulama tablosu) | Yalnızca Sistem Sağlığı ekranı açıkken, her ölçümde |
 
+
+## Kullanım raporları
+
+| Ayar | Varsayılan | Aralık |
+|---|---|---|
+| Uygulama bazlı ekran süresi | Açık | Yalnızca uygulama adı + süre |
+| Kategoriler | Verimli, Eğlence, İletişim, Diğer | en fazla 12; Diğer silinemez |
+| Verimli: günlük hedef | **4 sa** | 0–12 sa (0 = yok) |
+| Eğlence: günlük sınır | **3 sa** | 0–12 sa (0 = yok) |
+| İletişim / Diğer | hedef ve sınır yok | |
+| Toplam ekran süresi sınırı | Kapalı | 0–16 sa |
+| Sınır aşılınca bildir | Açık | sınırda bir kez, +1 sa'te bir kez daha |
+| Hedefe ulaşınca bildir | Açık | günde bir kez |
+| Haftalık özet | Açık, **Pazartesi 10:00** | önceki hafta < 10 dk ise gösterilmez |
+| Uygulama geçmişi saklama | 90 gün | 14–365 |
+
+Varsayılan hedef ve sınırlar genel bir başlangıç noktasıdır (tıbbi öneri değildir); kişisel kullanıma göre değiştirilmelidir.
+Karşılaştırma: devam eden dönem önceki dönemin **aynı uzunluktaki** kısmıyla karşılaştırılır. Gece kullanımı 23:00–05:00 arası sayılır.
+Tarayıcılar site bazında ayrılmaz (gizlilik) ve varsayılan olarak "Diğer"dedir; tam ekran oyun olarak algılanan bilinmeyen
+uygulamalar "Eğlence" sayılır. Kullanıcının yaptığı uygulama → kategori eşleştirmeleri "Varsayılanlara dön" ile silinmez.
+
+## Ayarlar ekranından düzenlenebilenler
+
+Genel, gelişmiş sensörler, sağlıklı kullanım, otomatik kapatma, kullanım raporları (kategori adı/rengi/hedef/sınır, bildirimler,
+haftalık özet günü/saati, ekran süresi sınırı, saklama), durum eşikleri (CPU/GPU sıcaklığı, CPU yükü, bellek, disk,
+çalışma süresi), bakım önerisi eşikleri ve izleme aralıkları. Arayüz kaydırıcıları makul aralıklarla sınırlıdır; daha uç
+değerler `settings.json`'dan verilebilir (yukarıdaki aralıklar dahilinde). Kaydet'e basılınca tümü hemen uygulanır.

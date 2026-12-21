@@ -14,8 +14,8 @@ public sealed class ToastNotifier(ILogger<ToastNotifier> log)
 {
     /// <summary>Kullanıcı bir düğmeye bastı veya bildirimi kapattı (arka plan iş parçacığı).</summary>
     public event Action<ReminderKind, ReminderOutcome, double>? Responded;
-    /// <summary>Bildirimin gövdesine tıklandı: pencereyi aç.</summary>
-    public event Action? OpenRequested;
+    /// <summary>Bildirimin gövdesine veya "aç" düğmesine tıklandı: pencereyi (varsa ilgili sayfayla) aç.</summary>
+    public event Action<string?>? OpenRequested;
 
     public bool IsAvailable { get; private set; }
 
@@ -38,7 +38,7 @@ public sealed class ToastNotifier(ILogger<ToastNotifier> log)
         {
             var args = ToastArguments.Parse(e.Argument);
             if (!args.TryGetValue("action", out var action)) return;
-            if (action == "open") { OpenRequested?.Invoke(); return; }
+            if (action == "open") { OpenRequested?.Invoke(args.TryGetValue("page", out var page) ? page : null); return; }
             if (!args.TryGetValue("kind", out var kindText) || !Enum.TryParse<ReminderKind>(kindText, out var kind)) return;
             var tier = args.TryGetValue("tier", out var t) ? double.Parse(t, CultureInfo.InvariantCulture) : 0;
             var outcome = action switch
@@ -111,17 +111,24 @@ public sealed class ToastNotifier(ILogger<ToastNotifier> log)
         }
     }
 
-    /// <summary>Düğmesiz bilgi bildirimi (ör. otomatik kapatma test sonucu). Gösterilemezse false.</summary>
-    public bool ShowInfo(string title, string message)
+    /// <summary>
+    /// Bilgi bildirimi (ör. otomatik kapatma test sonucu, kullanım sınırı). <paramref name="page"/> verilirse tıklanınca
+    /// o sayfa açılır ve isteğe bağlı bir "aç" düğmesi eklenir. Gösterilemezse false.
+    /// </summary>
+    public bool ShowInfo(string title, string message, string? page = null, string? openButton = null)
     {
         if (!IsAvailable) return false;
         try
         {
-            new ToastContentBuilder()
+            var b = new ToastContentBuilder()
                 .AddArgument("action", "open")
                 .AddText(title)
-                .AddText(message)
-                .Show(toast => toast.ExpirationTime = DateTimeOffset.Now.AddHours(1));
+                .AddText(message);
+            if (page is not null) b.AddArgument("page", page);
+            if (page is not null && openButton is not null)
+                b.AddButton(new ToastButton().SetContent(openButton).AddArgument("action", "open").AddArgument("page", page).SetBackgroundActivation())
+                 .AddButton(new ToastButton().SetContent("Kapat").SetDismissActivation());
+            b.Show(toast => toast.ExpirationTime = DateTimeOffset.Now.AddHours(page is null ? 1 : 12));
             return true;
         }
         catch (Exception ex)

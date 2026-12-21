@@ -1,7 +1,8 @@
 <UserControl x:Class="PcSaglik.App.Views.Pages.SettingsPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:PcSaglik.App.ViewModels">
     <DockPanel>
         <!-- Kaydet çubuğu her zaman görünür -->
         <Border DockPanel.Dock="Bottom" Padding="28,12" BorderThickness="0,1,0,0"
@@ -493,6 +494,105 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <TextBlock Text="Kullanım raporları" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding UsTracking}" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Uygulama bazlı ekran süresi" Style="{StaticResource Body}" />
+                            <TextBlock Text="Ön plandaki uygulamanın yalnızca adı ve süresi kaydedilir; pencere başlıkları, siteler ve belgeler kaydedilmez." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <StackPanel IsEnabled="{Binding UsTracking}">
+                    <Border Style="{StaticResource SettingRow}">
+                        <StackPanel>
+                            <DockPanel>
+                                <ui:Button DockPanel.Dock="Right" Content="Kategori ekle" Icon="{ui:SymbolIcon Add24}" Command="{Binding AddCategoryCommand}" VerticalAlignment="Top" />
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Kategoriler, günlük hedef ve sınırlar" Style="{StaticResource Body}" />
+                                    <TextBlock Text="Hedefe ulaşınca tebrik, sınır aşılınca nazik bir uyarı gelir (günde en fazla iki kez; tam ekran ve toplantıda bekletilir). Uygulamaları Raporlar ekranından kategorilere atayabilirsin." Style="{StaticResource Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding Categories}" Margin="0,12,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:CategoryEditViewModel}">
+                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="70" />
+                                                    <ColumnDefinition Width="170" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="44" />
+                                                </Grid.ColumnDefinitions>
+                                                <ComboBox ItemsSource="{Binding Colors}" SelectedItem="{Binding Color}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                          AutomationProperties.Name="Kategori rengi">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate><Ellipse Width="14" Height="14" Fill="{Binding Brush}" /></DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <ui:TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="30" VerticalAlignment="Center"
+                                                            AutomationProperties.Name="Kategori adı" />
+                                                <StackPanel Grid.Column="2" Margin="12,0,8,0">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Goal.Display}" Style="{StaticResource Caption}" />
+                                                        <TextBlock Text="Günlük hedef" Style="{StaticResource Caption}" />
+                                                    </DockPanel>
+                                                    <Slider Minimum="0" Maximum="720" TickFrequency="15" IsSnapToTickEnabled="True" Value="{Binding Goal.Value}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="3" Margin="8,0,8,0">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Limit.Display}" Style="{StaticResource Caption}" />
+                                                        <TextBlock Text="Günlük sınır" Style="{StaticResource Caption}" />
+                                                    </DockPanel>
+                                                    <Slider Minimum="0" Maximum="720" TickFrequency="15" IsSnapToTickEnabled="True" Value="{Binding Limit.Value}" />
+                                                </StackPanel>
+                                                <ui:Button Grid.Column="4" Icon="{ui:SymbolIcon Delete24}" Command="{Binding RemoveCommand}" ToolTip="Kategoriyi kaldır"
+                                                           Visibility="{Binding CanRemove, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource SettingRow}">
+                        <DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding UsLimitNotify}" />
+                            <TextBlock Text="Sınır aşılınca bildir" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource SettingRow}">
+                        <DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding UsGoalNotify}" />
+                            <TextBlock Text="Hedefe ulaşınca bildir" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource SettingRow}">
+                        <DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding UsWeekly}" Margin="12,0,0,0" />
+                            <ComboBox DockPanel.Dock="Right" Width="100" ItemsSource="{Binding Hours}" SelectedItem="{Binding UsWeeklyHour}" IsEnabled="{Binding UsWeekly}" Margin="8,0,0,0" />
+                            <ComboBox DockPanel.Dock="Right" Width="140" ItemsSource="{Binding Days}" SelectedItem="{Binding UsWeeklyDay}" DisplayMemberPath="Name" IsEnabled="{Binding UsWeekly}" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="Haftalık özet bildirimi" Style="{StaticResource Body}" />
+                                <TextBlock Text="Önceki haftanın (Pzt–Paz) özeti, seçilen gün ve saatten sonraki ilk kullanımda bir kez gösterilir." Style="{StaticResource Caption}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding UsageRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
+                </StackPanel>
+
+                <TextBlock Text="Durum eşikleri (İyi / Dikkat / Kritik)" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="Renkler, Sağlık Skoru ve öneriler bu eşiklere göre hesaplanır." Style="{StaticResource Caption}" Margin="0,-4,0,8" />
+                <ItemsControl ItemsSource="{Binding ThresholdRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
+
+                <TextBlock Text="Bakım önerileri" Style="{StaticResource SectionTitle}" />
+                <ItemsControl ItemsSource="{Binding MaintenanceRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
+
+                <TextBlock Text="İzleme" Style="{StaticResource SectionTitle}" />
+                <ItemsControl ItemsSource="{Binding MonitoringRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
+
                 <TextBlock Text="Gizlilik" Style="{StaticResource SectionTitle}" />
                 <Border Style="{StaticResource SettingRow}">
                     <DockPanel>
@@ -505,8 +605,15 @@
                     </DockPanel>
                 </Border>
 
-                <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
-                           Text="Sağlık eşikleri (sıcaklık, RAM, disk) Aşama 4'te bu ekrana eklenecek." />
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="Geçmişi sil…" Command="{Binding DeleteUsageHistoryCommand}" VerticalAlignment="Center" />
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Uygulama kullanım geçmişini sil" Style="{StaticResource Body}" />
+                            <TextBlock Text="Hangi uygulamada ne kadar zaman geçirdiğine dair kayıtları kalıcı olarak siler. Onay istenir." Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
