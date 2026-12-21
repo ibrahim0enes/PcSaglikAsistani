@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Microsoft Store (MSIX) paket tanımı. $...$ ile işaretli alanları build-msix.ps1 doldurur.
+  Kimlik değerleri (Name, Publisher, PublisherDisplayName) Partner Center → Ürün → Ürün kimliği sayfasından alınır.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 desktop com rescap">
+
+  <Identity Name="$IdentityName$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>PC Sağlık Asistanı</DisplayName>
+    <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Sistem sağlığını izleyen, mola hatırlatan ve kullanım raporu çıkaran Windows tepsi uygulaması.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="tr-TR" />
+  </Resources>
+
+  <Applications>
+    <Application Id="PcSaglikAsistani" Executable="PcSaglikAsistani.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="PC Sağlık Asistanı"
+        Description="Sistem sağlığını izleyen, mola hatırlatan ve kullanım raporu çıkaran Windows tepsi uygulaması."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+
+      <Extensions>
+        <!-- Windows ile başlama (Ayarlar'daki "Windows ile başlat"). Kullanıcı Görev Yöneticisi'nden de kapatabilir. -->
+        <uap5:Extension Category="windows.startupTask" Executable="PcSaglikAsistani.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="PcSaglikStartup" Enabled="false" DisplayName="PC Sağlık Asistanı" />
+        </uap5:Extension>
+
+        <!-- Bildirim düğmeleri (Yaptım / Ertele / Atla) uygulama kapalıyken de çalışsın diye bildirim etkinleştiricisi. -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="37DDDC3F-00CA-4E91-BAB4-61B3BCB989F7" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="PcSaglikAsistani.exe" Arguments="-ToastActivated" DisplayName="PC Sağlık Asistanı bildirimleri">
+              <com:Class Id="37DDDC3F-00CA-4E91-BAB4-61B3BCB989F7" DisplayName="PC Sağlık Asistanı bildirimleri" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Masaüstü (Win32) uygulaması olarak çalışmak için gerekli; Store, masaüstü uygulamalarında bu yeteneğe izin verir. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

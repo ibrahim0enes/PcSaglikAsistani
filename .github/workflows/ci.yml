@@ -1,0 +1,23 @@
+# Her gönderimde ve çekme isteğinde derleme + testler.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Derle
+        run: dotnet build PcSaglikAsistani.sln -c Release
+      - name: Test
+        run: dotnet test --project tests/PcSaglik.Core.Tests -c Release --no-build

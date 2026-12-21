@@ -3,8 +3,13 @@ namespace PcSaglik.App.Startup;
 /// <summary>Tüm yerel dosyaların konumu. Hiçbir veri internete gönderilmez.</summary>
 public static class AppPaths
 {
-    public static readonly string DataDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcSaglikAsistani");
+    /// <summary>
+    /// Kurulum/taşınabilir sürümde %LOCALAPPDATA%\PcSaglikAsistani; Microsoft Store sürümünde paketin kendi klasörü
+    /// (Windows, uygulama kaldırılınca bu klasörü siler).
+    /// </summary>
+    public static readonly string DataDir = Packaging.IsPackaged
+        ? Packaging.PackageDataDir
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcSaglikAsistani");
 
     public static string LogsDir => Path.Combine(DataDir, "logs");
     public static string DatabasePath => Path.Combine(DataDir, "data.db");

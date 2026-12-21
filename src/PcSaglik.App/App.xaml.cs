@@ -43,10 +43,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var args = CommandLine.Parse(e.Args);
+        // Store sürümü: oturum açılışında StartupTask argümansız başlatır; pencere açmadan tepside başla.
+        if (Packaging.WasStartedByStartupTask()) args = args with { Autostart = true };
         ConfigureLogging();
         HookGlobalExceptionHandlers();
-        Log.Information("Başlatılıyor. Sürüm {Version}, yönetici: {Elevated}, argümanlar: {Args}",
-            typeof(App).Assembly.GetName().Version, Elevation.IsElevated, string.Join(' ', e.Args));
+        Log.Information("Başlatılıyor. Sürüm {Version}, yönetici: {Elevated}, paket: {Packaged}, argümanlar: {Args}",
+            typeof(App).Assembly.GetName().Version, Elevation.IsElevated, Packaging.IsPackaged, string.Join(' ', e.Args));
 
         // 1) Yardımcı modlar
         if (args.Exit)
@@ -83,7 +85,7 @@ public partial class App : Application
         var settings = services.GetRequiredService<SettingsService>();
 
         // 2) Gelişmiş sensörler: yönetici örneğine yönlendir
-        if (settings.Current.General.AdvancedSensors && !Elevation.IsElevated && !args.ElevatedTask)
+        if (settings.Current.General.AdvancedSensors && !Packaging.IsPackaged && !Elevation.IsElevated && !args.ElevatedTask)
         {
             if (args.Autostart)
             {
@@ -275,9 +277,17 @@ public partial class App : Application
         SyncAutoStart(s);
     }
 
-    /// <summary>Normal modda Windows ile başlama HKCU Run kaydıyla, gelişmiş modda zamanlanmış görevle yapılır.</summary>
+    /// <summary>
+    /// Normal modda Windows ile başlama HKCU Run kaydıyla, gelişmiş modda zamanlanmış görevle, Microsoft Store sürümünde
+    /// paketin StartupTask'ıyla yapılır.
+    /// </summary>
     private static void SyncAutoStart(Core.Settings.AppSettings s)
     {
+        if (Packaging.IsPackaged)
+        {
+            _ = SyncStartupTaskAsync(s.General.StartWithWindows);
+            return;
+        }
 #if DEBUG
         // Geliştirme derlemesi Windows açılışına bin\Debug yolunu yazmasın. Release/kurulum sürümünde etkindir.
         _log.LogDebug("DEBUG derlemesi: Windows ile başlatma kaydı atlandı (istenen: {Value})", s.General.StartWithWindows);
@@ -285,6 +295,16 @@ public partial class App : Application
         try { AutoStart.Set(s.General.StartWithWindows && !s.General.AdvancedSensors, AppPaths.ExePath); }
         catch (Exception ex) { _log.LogWarning(ex, "Otomatik başlatma kaydı güncellenemedi"); }
 #endif
+    }
+
+    private static async Task SyncStartupTaskAsync(bool enabled)
+    {
+        try
+        {
+            var note = await Packaging.SetStartupTaskAsync(enabled);
+            if (note is not null) _log.LogInformation("Windows ile başlatma: {Note}", note);
+        }
+        catch (Exception ex) { _log.LogWarning(ex, "Başlangıç görevi güncellenemedi"); }
     }
 
     /// <summary>Gelişmiş sensörler açıldıktan sonra: bu örneği kapatıp yönetici görevini başlatır.</summary>

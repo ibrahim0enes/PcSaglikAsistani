@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PC Sağlık Asistanı: bilgisayarınız ve sağlığınız için Windows asistanı</title>
+  <meta name="description" content="Sistem sağlığını izleyen, mola hatırlatan, kullanım raporu çıkaran ve boşta kalan bilgisayarı güvenle kapatan ücretsiz, açık kaynak Windows uygulaması. Tüm veriler bilgisayarınızda kalır.">
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="favicon.ico" alt=""><h1>PC Sağlık Asistanı</h1></div>
+    <p class="lead">Bilgisayarınızın sağlığını izler, gözlerinizi ve duruşunuzu korumak için mola hatırlatır, gününüzü nasıl
+      geçirdiğinizi gösterir ve unutulan bilgisayarı güvenle kapatır. Ücretsiz, açık kaynak, reklamsız.</p>
+    <div class="actions">
+      <a class="btn primary" id="download" href="#">Kurulum dosyasını indir</a>
+      <a class="btn" id="portable" href="#">Taşınabilir sürüm</a>
+      <a class="btn" id="store" href="#" hidden>Microsoft Store</a>
+      <a class="btn" id="source" href="#">Kaynak kod</a>
+    </div>
+    <p class="note" id="version">Windows 10 (2004+) ve Windows 11, 64 bit. .NET kurmanız gerekmez.</p>
+    <p class="note">winget ile: </p>
+    <pre>winget install PcSaglikAsistani</pre>
+  </header>
+
+  <main>
+    <section>
+      <h2>Neler yapar?</h2>
+      <div class="grid">
+        <div class="card"><h3>Sistem sağlığı</h3><p>CPU, bellek, disk, GPU ve sıcaklıkları canlı izler; 24 saatlik ve 7 günlük grafikler, anlaşılır "Neden?" açıklamaları ve bir Sağlık Skoru sunar.</p></div>
+        <div class="card"><h3>Mola hatırlatmaları</h3><p>20-20-20 göz molası, duruş, hareket ve su hatırlatmaları. Gerçek molalarınızı algılar, uzun kullanımda nazikçe uyarır.</p></div>
+        <div class="card"><h3>Kullanım raporları</h3><p>Hangi uygulamada ne kadar zaman geçirdiğinizi kategorilerle gösterir; günlük hedefler, sınırlar ve haftalık özet.</p></div>
+        <div class="card"><h3>Güvenli otomatik kapatma</h3><p>Bilgisayar gerçekten boştaysa uyku veya kapatma önerir. Önce uyarır, iptal ettirir; açık işinizi asla zorla kapatmaz.</p></div>
+        <div class="card"><h3>Bakım önerileri</h3><p>Disk doluluğu, başlangıç uygulamaları, güncellemeler gibi konularda öneriler. Geçici dosya temizliği yalnızca onayınızla yapılır.</p></div>
+        <div class="card"><h3>Hafif</h3><p>Arka planda tepside çalışır; işlemci kullanımı %1'in, bellek kullanımı 100 MB'ın altında kalacak şekilde tasarlandı.</p></div>
+      </div>
+    </section>
+
+    <section class="privacy">
+      <h2>Gizlilik</h2>
+      <ul>
+        <li>Tüm veriler yalnızca bilgisayarınızda saklanır; uygulama internete hiçbir veri göndermez.</li>
+        <li>Klavyede ne yazdığınız asla kaydedilmez; yalnızca son girdi zamanı kullanılır.</li>
+        <li>Pencere başlıkları kaydedilmez; yalnızca uygulama adı (ör. <code>chrome.exe</code>) ve süre tutulur.</li>
+        <li>Kayıt defterini veya sistem dosyalarını kurcalayan "optimizasyon" yapmaz.</li>
+      </ul>
+      <p><a href="gizlilik.html">Gizlilik politikasının tamamı</a></p>
+    </section>
+
+    <section>
+      <h2>SmartScreen uyarısı</h2>
+      <p>Kurulum dosyası kod imzalı olmadığından Windows "Tanınmayan uygulama" uyarısı gösterebilir. <strong>Ek bilgi → Yine de çalıştır</strong>
+        diyerek devam edebilirsiniz. Dosyanın değişmediğini sürüm sayfasındaki <code>SHA256SUMS.txt</code> ile doğrulayabilirsiniz.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>PC Sağlık Asistanı MIT lisansıyla dağıtılır. <a href="gizlilik.html">Gizlilik</a> · <a id="issues" href="#">Sorun bildir</a></p>
+  </footer>
+
+  <script>
+    // Depo adresi GitHub Pages adresinden çıkarılır: https://<kullanıcı>.github.io/<depo>/
+    // Başka bir adreste yayınlanırsa REPO'yu elle yazın (ör. "kullanici/depo").
+    const REPO = (() => {
+      const owner = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "";
+      const repo = location.pathname.split("/").filter(Boolean)[0] || "";
+      return owner && repo ? `${owner}/${repo}` : "";
+    })();
+    // Microsoft Store sayfası yayınlandığında buraya yazın (ör. "https://apps.microsoft.com/detail/9XXXXXXXXXXX").
+    const STORE_URL = "";
+
+    const $ = id => document.getElementById(id);
+    if (STORE_URL) { $("store").href = STORE_URL; $("store").hidden = false; }
+    if (REPO) {
+      const gh = `https://github.com/${REPO}`;
+      $("source").href = gh;
+      $("issues").href = `${gh}/issues`;
+      $("download").href = $("portable").href = `${gh}/releases/latest`;
+      fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(rel => {
+          const find = re => rel.assets.find(a => re.test(a.name));
+          const setup = find(/Kurulum.*\.exe$/i), portable = find(/Tasinabilir.*\.exe$/i);
+          if (setup) $("download").href = setup.browser_download_url;
+          if (portable) $("portable").href = portable.browser_download_url;
+          $("version").textContent = `Sürüm ${rel.tag_name.replace(/^v/, "")} · ` + $("version").textContent;
+        })
+        .catch(() => {});
+    }
+  </script>
+</body>
+</html>

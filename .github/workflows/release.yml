@@ -1,0 +1,71 @@
+# "v1.2.3" biçiminde bir etiket gönderildiğinde: testler, kurulum dosyası, taşınabilir exe ve GitHub sürümü.
+#   git tag v1.0.0
+#   git push origin v1.0.0
+# Etiketteki sürüm Directory.Build.props içindeki <Version> ile aynı olmalıdır.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Sürümü denetle
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$props = Get-Content Directory.Build.props
+          $version = $props.Project.PropertyGroup.Version
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          if ($tag -ne $version) { throw "Etiket ($tag) ile Directory.Build.props sürümü ($version) farklı." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Inno Setup kur
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Derle, test et, paketle
+        shell: pwsh
+        run: ./build.ps1 -Portable
+
+      - name: Dosyaları hazırla
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.version }}'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "installer/Output/PcSaglikAsistani-Kurulum-$v.exe" dist/
+          Copy-Item publish/portable/PcSaglikAsistani.exe "dist/PcSaglikAsistani-Tasinabilir-$v.exe"
+          Get-ChildItem dist -File | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: GitHub sürümünü oluştur
+        uses: softprops/action-gh-release@v2
+        with:
+          name: PC Sağlık Asistanı ${{ steps.ver.outputs.version }}
+          generate_release_notes: true
+          body: |
+            ## İndir
+            - **PcSaglikAsistani-Kurulum-${{ steps.ver.outputs.version }}.exe**: önerilen. Yönetici izni istemez, Başlat menüsüne ekler, Windows Ayarlar'dan kaldırılır.
+            - **PcSaglikAsistani-Tasinabilir-${{ steps.ver.outputs.version }}.exe**: kurulumsuz tek dosya.
+            - **SHA256SUMS.txt**: dosyaların SHA-256 özetleri.
+
+            Gereksinim: Windows 10 (sürüm 2004 veya üstü) ya da Windows 11, 64 bit. .NET kurmanız gerekmez.
+
+            Dosyalar kod imzalı olmadığından Windows SmartScreen "Tanınmayan uygulama" uyarısı gösterebilir:
+            **Ek bilgi → Yine de çalıştır**. Tüm veriler bilgisayarınızda kalır; uygulama internete hiçbir veri göndermez.
+          files: dist/*

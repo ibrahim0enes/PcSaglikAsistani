@@ -44,6 +44,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         }).ToList();
         Load(settings.Current);
         UpdateAdvancedStatus();
+        _ = RefreshStartupCaptionAsync();
         RefreshAutoShutdownLive();
         // Canlı durum satırı ve olay listesi için hafif zamanlayıcı (yalnızca bu sayfa açıkken).
         _statusTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -61,6 +62,17 @@ public sealed partial class SettingsViewModel : PageViewModel
         Enumerable.Range(0, 48).Select(i => new TimeOnly(i / 2, i % 2 * 30).ToString("HH:mm")).ToList();
 
     public string AdvancedExplanation => AdvancedSensorsService.Explanation;
+    /// <summary>Microsoft Store sürümünde gelişmiş sensörler (yönetici görevi) kullanılamaz.</summary>
+    public bool AdvancedAvailable => !Packaging.IsPackaged;
+
+    private const string DefaultStartupCaption = "Oturum açıldığında sistem tepsisinde sessizce başlar";
+    [ObservableProperty] public partial string StartupCaption { get; set; } = DefaultStartupCaption;
+
+    private async Task RefreshStartupCaptionAsync()
+    {
+        var note = await Packaging.GetStartupNoteAsync();
+        StartupCaption = note ?? DefaultStartupCaption;
+    }
     public string DataFolder => AppPaths.DataDir;
 
     [ObservableProperty] public partial ThemeOption SelectedTheme { get; set; } = null!;
@@ -415,6 +427,12 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     private void UpdateAdvancedStatus()
     {
+        if (!AdvancedAvailable)
+        {
+            AdvancedStatus = "Microsoft Store sürümünde kullanılamaz: Store uygulamaları oturum açılışında yönetici olarak " +
+                             "başlatılamaz. Bu özellik için projenin GitHub sayfasındaki kurulum sürümünü kullanabilirsiniz.";
+            return;
+        }
         var elevated = Elevation.IsElevated;
         var pawn = _advanced.IsPawnIoInstalled;
         AdvancedStatus = (AdvancedEnabled, elevated, pawn) switch

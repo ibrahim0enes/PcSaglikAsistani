@@ -34,7 +34,7 @@
                         <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding StartWithWindows}" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Windows ile başlat" Style="{StaticResource Body}" />
-                            <TextBlock Text="Oturum açıldığında sistem tepsisinde sessizce başlar" Style="{StaticResource Caption}" />
+                            <TextBlock Text="{Binding StartupCaption}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -43,7 +43,8 @@
                 <Border Style="{StaticResource SettingRow}">
                     <StackPanel>
                         <DockPanel>
-                            <ui:Button DockPanel.Dock="Right" Command="{Binding ToggleAdvancedCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InvertBool}}" VerticalAlignment="Top">
+                            <ui:Button DockPanel.Dock="Right" Command="{Binding ToggleAdvancedCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InvertBool}}" VerticalAlignment="Top"
+                                       Visibility="{Binding AdvancedAvailable, Converter={StaticResource BoolToVis}}">
                                 <ui:Button.Style>
                                     <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
                                         <Setter Property="Content" Value="Aç (yönetici onayı ister)" />
@@ -62,7 +63,7 @@
                                 <TextBlock Text="{Binding AdvancedStatus}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
                             </StackPanel>
                         </DockPanel>
-                        <Expander Header="Neden yönetici izni gerekiyor?" Margin="0,10,0,0">
+                        <Expander Header="Neden yönetici izni gerekiyor?" Margin="0,10,0,0" Visibility="{Binding AdvancedAvailable, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{Binding AdvancedExplanation}" Style="{StaticResource Caption}" Margin="4,6,0,0" />
                         </Expander>
                     </StackPanel>

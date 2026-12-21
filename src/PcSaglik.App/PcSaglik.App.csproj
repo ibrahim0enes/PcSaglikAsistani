@@ -33,4 +33,9 @@
     <Resource Include="Assets\app.ico" />
     <Using Include="System.IO" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Lisans ve üçüncü taraf bildirimleri her dağıtımla (kurulum, MSIX) birlikte gelir. -->
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

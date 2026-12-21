@@ -8,6 +8,15 @@ Arayüz Türkçedir. **Tüm veriler bu bilgisayarda kalır, internete hiçbir ve
 > Bakım ekranı, uygulama bazlı kullanım raporları (kategoriler, hedef/sınırlar, haftalık özet), tüm eşiklerin düzenlenebildiği
 > Ayarlar ekranı ve kurulum dosyası.
 
+## İndir
+
+- **Kurulum dosyası / taşınabilir exe:** GitHub sayfasındaki **Releases** bölümünde (en son sürüm).
+- **winget:** `winget install pcsaglikasistani` (paket kabul edildikten sonra)
+- **Microsoft Store:** yayınlandığında bağlantısı tanıtım sayfasında olacak.
+
+Yayınlama adımları ve mağaza metinleri: [docs/YAYINLAMA.md](docs/YAYINLAMA.md). Lisans: [MIT](LICENSE) ·
+üçüncü taraf bileşenler: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 ## Gereksinimler
 
 - Windows 10 (2004 / 19041) veya Windows 11, x64
@@ -327,7 +336,7 @@ dotnet publish src/PcSaglik.App -c Release -r win-x64 --self-contained -p:Publis
 
 **Kurulum dosyası** (`installer/PcSaglikAsistani.iss`):
 - **Yönetici izni istemez**; kullanıcının kendi klasörüne (`%LOCALAPPDATA%\Programs\PcSaglikAsistani`) kurar, Başlat menüsü
-  kısayolu ekler (masaüstü kısayolu isteğe bağlı). Türkçe sihirbaz, Windows 10 1809+ x64.
+  kısayolu ekler (masaüstü kısayolu isteğe bağlı). Türkçe sihirbaz, Windows 10 2004+ x64.
 - Güncellemede çalışan sürüm `--exit` ile **temiz** kapatılır (veriler yazılır); zorla sonlandırılmaz.
 - Kaldırırken `--uninstall` çalışır: Windows ile başlama ve bildirim kaydı silinir. Gelişmiş sensörler açıldıysa yönetici
   görevi de silinir; bu yalnızca o durumda UAC onayı ister.
@@ -335,3 +344,15 @@ dotnet publish src/PcSaglik.App -c Release -r win-x64 --self-contained -p:Publis
 - Kurulum dosyası imzalı değildir; ilk çalıştırmada Windows SmartScreen "Tanınmayan uygulama" uyarısı gösterebilir.
 
 Varsayılan ayarlar ve eşikler: [docs/VARSAYILANLAR.md](docs/VARSAYILANLAR.md)
+
+## Yayınlama (GitHub, winget, Microsoft Store, itch.io)
+
+- `.github/workflows/ci.yml`: her gönderimde derleme ve testler.
+- `.github/workflows/release.yml`: `v1.2.3` etiketi gönderilince kurulum dosyası, taşınabilir exe ve `SHA256SUMS.txt` ile
+  GitHub sürümü oluşturur.
+- `.github/workflows/pages.yml`: `site/` klasöründeki tanıtım ve gizlilik sayfasını GitHub Pages'te yayınlar.
+- `installer/winget/New-WingetManifest.ps1`: winget tanım dosyalarını üretir ve doğrular.
+- `installer/msix/build-msix.ps1`: Microsoft Store için MSIX paketi üretir (Windows SDK gerekir). Store sürümünde Windows ile
+  başlama paketin başlangıç göreviyle yapılır, veriler paketin klasöründe tutulur ve gelişmiş sensörler kapalıdır.
+
+Adım adım rehber ve mağaza metinleri: [docs/YAYINLAMA.md](docs/YAYINLAMA.md).
