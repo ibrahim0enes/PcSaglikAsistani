@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Monitoring;
+using PcSaglik.Core.Power;
+using PcSaglik.Core.Settings;
 
 namespace PcSaglik.Data;
 
@@ -113,9 +115,44 @@ public sealed class HistoryRepository(Database db)
             DELETE FROM reminder_events WHERE ts < $e;
             DELETE FROM usage_sessions WHERE start_ts < $e;
             DELETE FROM breaks WHERE ts < $e;
+            DELETE FROM power_events WHERE ts < $e;
             """;
         cmd.Parameters.AddWithValue("$m", Database.ToUnix(DateTime.Now.AddDays(-minuteRetentionDays)));
         cmd.Parameters.AddWithValue("$e", Database.ToUnix(DateTime.Now.AddDays(-180)));
         return cmd.ExecuteNonQuery();
     }
+
+    public void AddPowerEvent(DateTime at, PowerEventKind kind, PowerAction? action, bool testMode, string? reason)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO power_events(ts, event, action, test_mode, reason) VALUES ($ts, $e, $a, $t, $r);";
+        cmd.Parameters.AddWithValue("$ts", Database.ToUnix(at));
+        cmd.Parameters.AddWithValue("$e", kind.ToString());
+        cmd.Parameters.AddWithValue("$a", (object?)action?.ToString() ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$t", testMode ? 1 : 0);
+        cmd.Parameters.AddWithValue("$r", (object?)reason ?? DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<PowerEventRecord> RecentPowerEvents(int limit)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT ts, event, action, test_mode, reason FROM power_events ORDER BY ts DESC, id DESC LIMIT $n;";
+        cmd.Parameters.AddWithValue("$n", limit);
+        using var r = cmd.ExecuteReader();
+        var list = new List<PowerEventRecord>();
+        while (r.Read())
+        {
+            if (!Enum.TryParse<PowerEventKind>(r.GetString(1), out var kind)) continue;
+            PowerAction? action = !r.IsDBNull(2) && Enum.TryParse<PowerAction>(r.GetString(2), out var a) ? a : null;
+            list.Add(new PowerEventRecord(Database.FromUnix(r.GetInt64(0)), kind, action, r.GetInt64(3) != 0,
+                r.IsDBNull(4) ? null : r.GetString(4)));
+        }
+        return list;
+    }
 }
+
+/// <summary>Kaydedilmiş bir otomatik kapatma olayı.</summary>
+public sealed record PowerEventRecord(DateTime At, PowerEventKind Kind, PowerAction? Action, bool TestMode, string? Reason);

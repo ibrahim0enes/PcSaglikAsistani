@@ -3,8 +3,9 @@
 Bilgisayarı verimli ve sağlıklı kullanmaya yardım eden, sistem tepsisinde hafifçe çalışan bir Windows 10/11 uygulaması.
 Arayüz Türkçedir. **Tüm veriler bu bilgisayarda kalır, internete hiçbir veri gönderilmez.**
 
-> Durum: **Aşama 1 tamam.** Tepsi uygulaması, canlı izleme, Genel Bakış, Sistem Sağlığı (ön sürüm), mola hatırlatmaları.
-> Aşama 2: boşta kalma + güvenli otomatik kapatma · Aşama 3: "Neden?" analizi + bakım · Aşama 4: raporlar + kurulum dosyası.
+> Durum: **Aşama 2 tamam.** Tepsi uygulaması, canlı izleme, Genel Bakış, Sistem Sağlığı (ön sürüm), mola hatırlatmaları,
+> akıllı boşta kalma algılama ve test modlu güvenli otomatik kapatma.
+> Aşama 3: "Neden?" analizi + bakım · Aşama 4: raporlar + kurulum dosyası.
 
 ## Gereksinimler
 
@@ -35,8 +36,9 @@ Komut satırı bayrakları:
 dotnet test --project tests/PcSaglik.Core.Tests
 ```
 
-26 birim testi; ergonomi motorunu (mola algılama, rahatsız etmeme, erteleme, uzun kullanım kademeleri, uyku dönüşü),
-Sağlık Skorunu, dakikalık özetleri ve ayar doğrulamasını kapsar.
+48 birim testi; ergonomi motorunu (mola algılama, rahatsız etmeme, erteleme, uzun kullanım kademeleri, uyku dönüşü),
+otomatik kapatma motorunu (eşik ortalamaları, engeller, gece aralığı, iptal/erteleme/duraklatma, tek seferlik uygulama,
+uyku dönüşü, test modu), Sağlık Skorunu, dakikalık özetleri ve ayar doğrulamasını kapsar.
 
 ### Aşama 1'i elle test etme
 
@@ -51,6 +53,54 @@ Sağlık Skorunu, dakikalık özetleri ve ayar doğrulamasını kapsar.
 6. **Mola ver:** Tepsi menüsü veya Genel Bakış → geri sayımlı mola penceresi ve esneme adımları açılır.
 7. **Kaynak kullanımı:** `--autostart` ile başlatıp Görev Yöneticisi → Ayrıntılar'da *Bellek (etkin özel çalışma kümesi)*
    ve CPU'ya bakın (aşağıdaki ölçümler).
+
+## Otomatik kapatma (Aşama 2)
+
+**Varsayılan olarak kapalı ve test modunda gelir.** Ayarlar → Otomatik kapatma bölümünden açılır. Test modu kapatılırken
+ayrıca onay istenir.
+
+**"Boşta" sayılmak için hepsi birlikte sağlanmalı:**
+
+- Bekleme süresi boyunca (varsayılan 30 dk, 01:00–07:00 arası 15 dk) fare/klavye girdisi yok
+- Aynı süre boyunca sistem sakin: CPU, disk, ağ ve GPU'nun **son 2 dakikalık ortalaması** eşiklerin altında
+  (kısa sıçramalar sayılmaz, sürekli iş sayılır)
+- Engel yok: ses/video çalmıyor (son 60 sn), tam ekran/oyun/sunum/toplantı yok, uyku engelleme isteği yok
+  (`powercfg /requests` mantığı), Windows Update çalışmıyor, istisna listesindeki uygulama açık değil
+
+Bir engel bittiğinde (ör. indirme tamamlandı) tam bekleme süresi **yeniden** başlar. Uygulama açıldıktan sonra da önce
+tam süre beklenir.
+
+**Süre dolunca:** ortada büyük, her zaman üstte duran bir pencere açılır: 60 sn geri sayım, "Neden?" açıklaması,
+açık belge uyarısı ve **[İptal] [30 dk ertele] [Şimdi uygula]**. Esc = İptal. Enter'a bağlı varsayılan düğme bilerek yoktur.
+
+**Güvenlik:**
+
+- **Asla zorla kapatılmaz.** Kapat için `ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF)` kullanılır, `EWX_FORCE` kullanılmaz.
+  Kaydedilmemiş belgesi olan uygulamalar Windows'un "bu uygulama kapanmayı engelliyor" ekranını gösterir. Uyku ve hazırda
+  bekletmede açık belgeler korunur.
+- Word, Excel, Not Defteri, VS Code, Photoshop gibi belge uygulamaları açıksa, ya da bir pencere başlığında `*` veya `●`
+  varsa uyarı penceresinde ayrıca belirtilir. Başlıklar yalnızca bellekte okunur, kaydedilmez.
+- **Modern Bekleme** (S0) kullanan bilgisayarlarda klasik uyku (S3) yoktur. Burada "Uyku", ekran kapatılarak Windows'un
+  bekleme moduna geçmesiyle yapılır. Hazırda bekletme sistemde kapalıysa seçenek "kullanılamıyor" görünür; uygulama sistem
+  ayarını değiştirmez.
+- İşlem uygulandıktan (veya test modunda simüle edildikten) sonra kullanıcı dönüp girdi yapana kadar yeniden tetiklenmez.
+- **Akışı dene** düğmesi uyarı penceresini hemen açar ve **her zaman** simülasyondur, test modu kapalı olsa bile.
+- Tepsi menüsü → **Otomatik kapatmayı geçici durdur**: 1 saat / 3 saat / yarın sabaha kadar. Bu, yeniden başlatmada da korunur.
+
+**Kayıt:** Her olay (geri sayım, iptal, erteleme, uygulandı, simüle edildi, engellendi, başarısız, durduruldu) zamanı ve
+nedeniyle `data.db` → `power_events` tablosuna ve günlük dosyasına yazılır. Son olaylar Ayarlar'da listelenir.
+
+### Aşama 2'yi elle test etme
+
+1. Ayarlar → Otomatik kapatma → **Akışı dene**: uyarı penceresi açılır (TEST MODU rozeti). Üç düğmeyi ayrı ayrı deneyin;
+   her biri "Son kapatma olayları" listesine düşer.
+2. **Boşta kalma:** "Boştayken otomatik uygula"yı açın (test modu açık kalsın). `settings.json` içinde
+   `"AutoShutdown": { "IdleMinutes": 1, "CountdownSeconds": 15 }` yapıp uygulamayı yeniden başlatın. Arayüzün en düşük
+   değeri 5 dk'dır. 1–2 dk fareye dokunmayın: geri sayım açılır, süre dolunca "Simüle edildi" kaydı ve bir bildirim gelir.
+3. **Engeller:** Aynı ayarla bir video/müzik açın (ses engeli) veya büyük bir dosya indirin (ağ eşiği). Ayarlar'daki
+   "Şu anki durum" satırı ve "Engellendi" kaydı nedeni gösterir; geri sayım başlamaz.
+4. **Duraklatma:** Tepsi menüsü → Otomatik kapatmayı geçici durdur → 1 saat. Genel Bakış'ta durum "Geçici olarak durduruldu" olur.
+5. Gerçek işlemi denemek isterseniz test modunu kapatın (onay istenir) ve önce açık belgelerinizi kaydedin.
 
 ## Gelişmiş sensörler (CPU sıcaklığı, fanlar)
 
@@ -83,22 +133,26 @@ gerektirmez.
 - Klavye/fare kancası kurulmaz; yalnızca **son girdinin zamanı** (`GetLastInputInfo`) okunur.
 - Pencere başlıkları kaydedilmez.
 - Mikrofon için yalnızca Windows'un "şu an kullanımda mı" kaydı okunur (toplantı algılama); ses kaydedilmez.
-- Dakikalık ölçüm özetleri 7 gün, hatırlatma/mola olayları 180 gün saklanır.
+- Ses çalıyor mu? sorusu için yalnızca çıkış aygıtlarının anlık seviyesi (0–1) okunur; ses içeriği okunmaz.
+- Dakikalık ölçüm özetleri 7 gün; hatırlatma, mola ve kapatma olayları 180 gün saklanır.
 - Bozuk ayar dosyası `settings.json.bozuk-<tarih>.json` olarak yedeklenir ve varsayılanlarla devam edilir.
 
-## Ölçülen kaynak kullanımı (Aşama 1, Debug derlemesi)
+## Ölçülen kaynak kullanımı (Debug derlemesi)
 
 Test makinesi: 32 iş parçacıklı CPU, RTX 4080 Laptop + Intel iGPU.
 
 | Durum | Özel bellek | Çalışma kümesi* | CPU |
 |---|---|---|---|
 | Yalnızca tepside | **67 MB** | 150 MB | tek çekirdeğin %0,57'si (toplamın %0,02'si) |
+| Tepside + otomatik kapatma engel denetimleri sürekli | 73 MB | — | tek çekirdeğin %0,52'si |
 | Pencere açık | 98 MB | 205 MB | tek çekirdeğin ~%2,8'i |
 
 \* Çalışma kümesi, diğer işlemlerle paylaşılan Windows/.NET DLL'lerini de sayar. Görev Yöneticisi'nin "Bellek" sütunu özel belleğe yakındır.
 
 Bu değerlere ulaşmak için arayüz **yazılım çizimi** kullanır. Donanım çizimi hibrit GPU'lu dizüstülerde hem Intel hem NVIDIA
 Direct3D sürücülerini yükleyip ~150 MB ek bellek tüketiyordu. Ölçüm aralığı pencere kapalıyken 5 sn'ye çıkar, sensörler 10 sn'de bir okunur.
+Otomatik kapatma engelleri (ses, uyku istekleri, işlem listesi) yalnızca özellik açıkken ve kullanıcı en az 1 dk boştayken
+denetlenir; işlem listesi en fazla 20 sn'de bir okunur.
 
 ## Mimari
 
@@ -113,6 +167,7 @@ tests/
 ```
 
 - **Tek izleme döngüsü** (`MonitoringService`): ölç → ergonomi motorunu besle → dakikalık özet → arayüzü bilgilendir.
+  `AutoShutdownService` aynı turlara bağlanır, engelleri toplar ve kararı saf `AutoShutdownEngine`'e (Core) bırakır.
   Hiçbir ölçüm hatası döngüyü durdurmaz; okunamayan değerler "Veri yok" olur.
 - **Bildirimler:** Basit hatırlatmalar Windows toast bildirimidir. Uzun kullanım uyarıları (olası sonuçlar + esneme rehberi)
   ve yönetici modundaki tüm hatırlatmalar uygulama içi, odağı çalmayan bir pencerede gösterilir.

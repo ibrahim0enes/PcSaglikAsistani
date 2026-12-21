@@ -94,6 +94,25 @@
                 </DockPanel>
             </Border>
 
+            <!-- Otomatik kapatma durumu -->
+            <Border Style="{StaticResource CardBorder}" Visibility="{Binding AutoShutdownVisible, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:Button Content="1 saat durdur" Command="{Binding PauseAutoShutdownCommand}" Margin="0,0,8,0"
+                                   Visibility="{Binding AutoShutdownPaused, Converter={StaticResource InvertBoolToVis}}" />
+                        <ui:Button Content="Sürdür" Command="{Binding ResumeAutoShutdownCommand}" Margin="0,0,8,0"
+                                   Visibility="{Binding AutoShutdownPaused, Converter={StaticResource BoolToVis}}" />
+                        <ui:Button Content="Ayarlar" Command="{Binding OpenSettingsCommand}" />
+                    </StackPanel>
+                    <ui:SymbolIcon Symbol="Power24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <Border DockPanel.Dock="Right" CornerRadius="4" Padding="8,2" Margin="0,0,12,0" VerticalAlignment="Center"
+                            Background="#33F59E0B" Visibility="{Binding AutoShutdownTest, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="TEST MODU" FontSize="11" FontWeight="SemiBold" Foreground="#F59E0B" />
+                    </Border>
+                    <TextBlock Text="{Binding AutoShutdownText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </Border>
+
             <TextBlock Text="Öne çıkan öneriler" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasNoRecommendations, Converter={StaticResource BoolToVis}}">
                 <StackPanel Orientation="Horizontal">

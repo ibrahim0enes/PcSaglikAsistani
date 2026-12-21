@@ -9,9 +9,11 @@ using PcSaglik.App.ViewModels;
 using PcSaglik.App.Views;
 using PcSaglik.Core.Abstractions;
 using PcSaglik.Core.Ergonomics;
+using PcSaglik.Core.Power;
 using PcSaglik.Data;
 using PcSaglik.Platform.Activity;
 using PcSaglik.Platform.Metrics;
+using PcSaglik.Platform.Power;
 using PcSaglik.Platform.Sensors;
 using PcSaglik.Platform.SystemIntegration;
 using Serilog;
@@ -118,7 +120,10 @@ public partial class App : Application
         var reminders = services.GetRequiredService<ReminderCoordinator>();
         reminders.OpenMainWindowRequested += ShowMainWindow;
         reminders.Start(Dispatcher);
+        services.GetRequiredService<AutoShutdownService>().Start(Dispatcher);
         monitor.Start();
+        // Windows kapanırken/oturum kapanırken: verileri yaz ve temiz çık (kapanmayı engellemeyiz).
+        SessionEnding += (_, _) => { _log.LogInformation("Windows oturumu sonlanıyor"); StopServices(); };
 
         services.GetRequiredService<TrayService>().Create(ShowMainWindow, reminders.StartBreak, ExitApplication);
         SingleInstance.ListenForShowRequests(() => Dispatcher.BeginInvoke(ShowMainWindow));
@@ -163,6 +168,14 @@ public partial class App : Application
             sp.GetRequiredService<MonitoringService>(), sp.GetRequiredService<ErgonomicsEngine>(),
             sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<ToastNotifier>(),
             sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ILogger<ReminderCoordinator>>()));
+        sc.AddSingleton(sp => new AutoShutdownEngine(sp.GetRequiredService<SettingsService>().Current.AutoShutdown, sp.GetRequiredService<IClock>()));
+        sc.AddSingleton<IdleBlockerDetector>();
+        sc.AddSingleton<PowerActions>();
+        sc.AddSingleton(sp => new AutoShutdownService(
+            sp.GetRequiredService<MonitoringService>(), sp.GetRequiredService<AutoShutdownEngine>(),
+            sp.GetRequiredService<IdleBlockerDetector>(), sp.GetRequiredService<PowerActions>(),
+            sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<ToastNotifier>(), sp.GetRequiredService<ILogger<AutoShutdownService>>()));
         sc.AddSingleton<TrayService>();
         sc.AddSingleton<AdvancedSensorsService>();
         return sc.BuildServiceProvider();
@@ -179,9 +192,10 @@ public partial class App : Application
         var reminders = sp.GetRequiredService<ReminderCoordinator>();
         var settings = sp.GetRequiredService<SettingsService>();
         var history = sp.GetRequiredService<HistoryHolder>().Repository;
+        var autoShutdown = sp.GetRequiredService<AutoShutdownService>();
         return
         [
-            new("overview", "Genel Bakış", SymbolRegular.Home24, nav => new OverviewViewModel(monitor, engine, reminders, settings, nav)),
+            new("overview", "Genel Bakış", SymbolRegular.Home24, nav => new OverviewViewModel(monitor, engine, reminders, settings, autoShutdown, nav)),
             new("health", "Sistem Sağlığı", SymbolRegular.DesktopPulse24, nav => new SystemHealthViewModel(monitor, settings, nav)),
             new("ergonomics", "Kullanım & Sağlık", SymbolRegular.PersonHeart24, nav => new ErgonomicsViewModel(monitor, engine, reminders, history, settings, nav)),
             new("maintenance", "Bakım", SymbolRegular.Wrench24, _ => new PlaceholderViewModel("Bakım", "Aşama 3'te geliyor",
@@ -192,7 +206,7 @@ public partial class App : Application
                 "Uygulama bazlı ekran süresi, kategoriler (Verimli / Eğlence / İletişim), günlük hedef ve limitler, " +
                 "günlük/haftalık pasta grafik ve zaman çizelgesi, geçen haftayla karşılaştırma. " +
                 "Bugünden itibaren ekran süresi ve molalar kaydediliyor, böylece raporlar geçmiş verilerle açılacak.")),
-            new("settings", "Ayarlar", SymbolRegular.Settings24, _ => new SettingsViewModel(settings, sp.GetRequiredService<AdvancedSensorsService>())),
+            new("settings", "Ayarlar", SymbolRegular.Settings24, _ => new SettingsViewModel(settings, sp.GetRequiredService<AdvancedSensorsService>(), autoShutdown)),
         ];
     }
 
@@ -300,6 +314,7 @@ public partial class App : Application
         {
             _mainWindow?.Close();
             _services.GetService<TrayService>()?.Dispose();
+            _services.GetService<AutoShutdownService>()?.Dispose();
             var monitor = _services.GetService<MonitoringService>();
             monitor?.Stop();
             monitor?.Dispose();

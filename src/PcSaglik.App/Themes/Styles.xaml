@@ -8,6 +8,7 @@
     <conv:StatusToTextConverter x:Key="StatusText" />
     <conv:EmptyToCollapsedConverter x:Key="EmptyToCollapsed" />
     <conv:InvertBoolConverter x:Key="InvertBool" />
+    <conv:InvertBoolToVisibilityConverter x:Key="InvertBoolToVis" />
 
     <!-- Kart kabı -->
     <Style x:Key="CardBorder" TargetType="Border">

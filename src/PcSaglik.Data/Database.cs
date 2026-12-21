@@ -45,6 +45,18 @@ public sealed class Database
         );
         CREATE INDEX ix_breaks_ts ON breaks(ts);
         """,
+        // v2 (Aşama 2): otomatik kapatma olayları — her işlem "ne zaman, neden" bilgisiyle kaydedilir.
+        """
+        CREATE TABLE power_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ts INTEGER NOT NULL,
+            event TEXT NOT NULL,              -- PowerEventKind
+            action TEXT,                      -- PowerAction
+            test_mode INTEGER NOT NULL DEFAULT 0,
+            reason TEXT
+        );
+        CREATE INDEX ix_power_events_ts ON power_events(ts);
+        """,
     ];
 
     public Database(string path, ILogger<Database> log)

@@ -111,6 +111,26 @@ public sealed class ToastNotifier(ILogger<ToastNotifier> log)
         }
     }
 
+    /// <summary>Düğmesiz bilgi bildirimi (ör. otomatik kapatma test sonucu). Gösterilemezse false.</summary>
+    public bool ShowInfo(string title, string message)
+    {
+        if (!IsAvailable) return false;
+        try
+        {
+            new ToastContentBuilder()
+                .AddArgument("action", "open")
+                .AddText(title)
+                .AddText(message)
+                .Show(toast => toast.ExpirationTime = DateTimeOffset.Now.AddHours(1));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Bilgi bildirimi gösterilemedi");
+            return false;
+        }
+    }
+
     /// <summary>Kaldırma sırasında Windows'taki bildirim kaydını temizler.</summary>
     public static void Uninstall()
     {

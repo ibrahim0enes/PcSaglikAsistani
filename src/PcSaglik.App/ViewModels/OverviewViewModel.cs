@@ -4,6 +4,7 @@ using PcSaglik.App.Services;
 using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Health;
 using PcSaglik.Core.Models;
+using PcSaglik.Core.Power;
 using Wpf.Ui.Controls;
 
 namespace PcSaglik.App.ViewModels;
@@ -14,14 +15,16 @@ public sealed partial class OverviewViewModel : LivePageViewModel
     private readonly ErgonomicsEngine _engine;
     private readonly ReminderCoordinator _reminders;
     private readonly SettingsService _settings;
+    private readonly AutoShutdownService _autoShutdown;
     private readonly Action<string> _navigate;
 
     public OverviewViewModel(MonitoringService monitor, ErgonomicsEngine engine, ReminderCoordinator reminders,
-        SettingsService settings, Action<string> navigate) : base(monitor, secondTicker: true)
+        SettingsService settings, AutoShutdownService autoShutdown, Action<string> navigate) : base(monitor, secondTicker: true)
     {
         _engine = engine;
         _reminders = reminders;
         _settings = settings;
+        _autoShutdown = autoShutdown;
         _navigate = navigate;
         Refresh();
         OnSecond();
@@ -48,6 +51,12 @@ public sealed partial class OverviewViewModel : LivePageViewModel
     [ObservableProperty] public partial string? SensorNotice { get; set; }
     [ObservableProperty] public partial IReadOnlyList<ScoreItem> Recommendations { get; set; } = [];
     [ObservableProperty] public partial bool HasNoRecommendations { get; set; }
+
+    // Otomatik kapatma durumu (yalnızca özellik açıkken gösterilir)
+    [ObservableProperty] public partial bool AutoShutdownVisible { get; set; }
+    [ObservableProperty] public partial string AutoShutdownText { get; set; } = "";
+    [ObservableProperty] public partial bool AutoShutdownTest { get; set; }
+    [ObservableProperty] public partial bool AutoShutdownPaused { get; set; }
 
     public MetricCardViewModel Cpu { get; } = new("İşlemci (CPU)", SymbolRegular.DeveloperBoard24);
     public MetricCardViewModel Ram { get; } = new("Bellek (RAM)", SymbolRegular.Board24);
@@ -98,8 +107,23 @@ public sealed partial class OverviewViewModel : LivePageViewModel
             : null;
     }
 
+    private void RefreshAutoShutdown()
+    {
+        var s = _autoShutdown.Settings;
+        AutoShutdownVisible = s.Enabled;
+        if (!s.Enabled) return;
+        var st = _autoShutdown.Status;
+        AutoShutdownTest = s.TestMode;
+        AutoShutdownPaused = _autoShutdown.IsPaused;
+        AutoShutdownText = $"Otomatik kapatma ({PowerText.ActionName(s.Action)}): {st.Text}";
+    }
+
+    [RelayCommand] private void PauseAutoShutdown() { _autoShutdown.PauseUntil(DateTime.Now.AddHours(1)); RefreshAutoShutdown(); }
+    [RelayCommand] private void ResumeAutoShutdown() { _autoShutdown.Resume(); RefreshAutoShutdown(); }
+
     protected override void OnSecond()
     {
+        RefreshAutoShutdown();
         ContinuousUse = _engine.IsOnBreak ? "Moladasın" : Format.Clock(_engine.ContinuousUse);
         ScreenTimeToday = Format.Duration(Monitor.ScreenTimeToday);
         BreakInfo = $"Bugün {Monitor.BreaksToday} mola • en uzun oturum {Format.Duration(Max(Monitor.LongestSessionToday, _engine.ContinuousUse))}";
