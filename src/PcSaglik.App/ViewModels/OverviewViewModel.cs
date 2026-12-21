@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PcSaglik.App.Services;
+using PcSaglik.Core.Analysis;
 using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Health;
 using PcSaglik.Core.Models;
@@ -16,11 +17,14 @@ public sealed partial class OverviewViewModel : LivePageViewModel
     private readonly ReminderCoordinator _reminders;
     private readonly SettingsService _settings;
     private readonly AutoShutdownService _autoShutdown;
+    private readonly SystemAnalysisService _analysis;
     private readonly Action<string> _navigate;
 
     public OverviewViewModel(MonitoringService monitor, ErgonomicsEngine engine, ReminderCoordinator reminders,
-        SettingsService settings, AutoShutdownService autoShutdown, Action<string> navigate) : base(monitor, secondTicker: true)
+        SettingsService settings, AutoShutdownService autoShutdown, SystemAnalysisService analysis, Action<string> navigate)
+        : base(monitor, secondTicker: true)
     {
+        _analysis = analysis;
         _engine = engine;
         _reminders = reminders;
         _settings = settings;
@@ -49,7 +53,7 @@ public sealed partial class OverviewViewModel : LivePageViewModel
     [ObservableProperty] public partial string NextReminder { get; set; } = "";
     [ObservableProperty] public partial string? DoNotDisturb { get; set; }
     [ObservableProperty] public partial string? SensorNotice { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<ScoreItem> Recommendations { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<TopRecommendation> Recommendations { get; set; } = [];
     [ObservableProperty] public partial bool HasNoRecommendations { get; set; }
 
     // Otomatik kapatma durumu (yalnızca özellik açıkken gösterilir)
@@ -75,7 +79,7 @@ public sealed partial class OverviewViewModel : LivePageViewModel
         ScoreSummary = problems.Count == 0
             ? "Ölçülen tüm değerler normal aralıkta."
             : $"{problems.Count} konu puanı düşürüyor. Ayrıntılar Sistem Sağlığı ekranında.";
-        Recommendations = problems.Take(3).ToList();
+        Recommendations = BuildTopRecommendations(problems);
         HasNoRecommendations = Recommendations.Count == 0;
 
         var m = s.Metrics;
@@ -140,7 +144,32 @@ public sealed partial class OverviewViewModel : LivePageViewModel
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 
+    /// <summary>
+    /// En önemli 3 öneri: bakım önerileri (disk, güncelleme, pil, sıcaklık geçmişi…) ile anlık sorunlar
+    /// (şu anki sıcaklık, bellek) birlikte, önem sırasına göre.
+    /// </summary>
+    private IReadOnlyList<TopRecommendation> BuildTopRecommendations(IReadOnlyList<ScoreItem> problems)
+    {
+        string[] liveOnly = ["CPU sıcaklığı", "GPU sıcaklığı", "Bellek (RAM)"];
+        var fromAdvisor = _analysis.GetRecommendations()
+            .Where(r => r.Priority > RecommendationPriority.Info)
+            .Select(r => new TopRecommendation(r.Title, r.What, r.How, r.Level, "maintenance"));
+        var live = problems
+            .Where(p => liveOnly.Contains(p.Title))
+            .Select(p => new TopRecommendation(p.Title, p.Reason, p.Advice ?? "", p.Level, "health"));
+        return live.Concat(fromAdvisor)
+            .OrderByDescending(r => r.Level)
+            .Take(3)
+            .ToList();
+    }
+
+    [RelayCommand] private void OpenTarget(string? key) => _navigate(key ?? "maintenance");
+
     [RelayCommand] private void StartBreak() => _reminders.StartBreak();
     [RelayCommand] private void OpenSettings() => _navigate("settings");
     [RelayCommand] private void OpenHealth() => _navigate("health");
 }
+
+/// <summary>Genel Bakış'taki öne çıkan öneri.</summary>
+/// <param name="Target">Ayrıntılar için gidilecek sayfa.</param>
+public sealed record TopRecommendation(string Title, string Reason, string Advice, StatusLevel Level, string Target);

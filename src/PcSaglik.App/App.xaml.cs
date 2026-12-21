@@ -12,6 +12,7 @@ using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Power;
 using PcSaglik.Data;
 using PcSaglik.Platform.Activity;
+using PcSaglik.Platform.Analysis;
 using PcSaglik.Platform.Metrics;
 using PcSaglik.Platform.Power;
 using PcSaglik.Platform.Sensors;
@@ -122,6 +123,7 @@ public partial class App : Application
         reminders.Start(Dispatcher);
         services.GetRequiredService<AutoShutdownService>().Start(Dispatcher);
         monitor.Start();
+        services.GetRequiredService<SystemAnalysisService>().Start();
         // Windows kapanırken/oturum kapanırken: verileri yaz ve temiz çık (kapanmayı engellemeyiz).
         SessionEnding += (_, _) => { _log.LogInformation("Windows oturumu sonlanıyor"); StopServices(); };
 
@@ -138,7 +140,8 @@ public partial class App : Application
         sc.AddLogging(b => b.ClearProviders().AddSerilog(dispose: false).SetMinimumLevel(LogLevel.Debug));
         sc.AddSingleton(sp => new SettingsService(AppPaths.SettingsPath, sp.GetRequiredService<ILogger<SettingsService>>()));
         sc.AddSingleton<ThemeService>();
-        sc.AddSingleton<ISystemMetricsProvider, SystemMetricsProvider>();
+        sc.AddSingleton<SystemMetricsProvider>();
+        sc.AddSingleton<ISystemMetricsProvider>(sp => sp.GetRequiredService<SystemMetricsProvider>());
         sc.AddSingleton<ISensorProvider, LhmSensorProvider>();
         sc.AddSingleton<IActivityProvider, ActivityProvider>();
         sc.AddSingleton<IClock>(SystemClock.Instance);
@@ -176,6 +179,12 @@ public partial class App : Application
             sp.GetRequiredService<IdleBlockerDetector>(), sp.GetRequiredService<PowerActions>(),
             sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<ToastNotifier>(), sp.GetRequiredService<ILogger<AutoShutdownService>>()));
+        sc.AddSingleton<SystemFactsCollector>();
+        sc.AddSingleton<CleanupService>();
+        sc.AddSingleton(sp => new SystemAnalysisService(
+            sp.GetRequiredService<SystemFactsCollector>(), sp.GetRequiredService<CleanupService>(),
+            sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<MonitoringService>(),
+            sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ILogger<SystemAnalysisService>>()));
         sc.AddSingleton<TrayService>();
         sc.AddSingleton<AdvancedSensorsService>();
         return sc.BuildServiceProvider();
@@ -193,15 +202,14 @@ public partial class App : Application
         var settings = sp.GetRequiredService<SettingsService>();
         var history = sp.GetRequiredService<HistoryHolder>().Repository;
         var autoShutdown = sp.GetRequiredService<AutoShutdownService>();
+        var analysis = sp.GetRequiredService<SystemAnalysisService>();
+        var metrics = sp.GetRequiredService<SystemMetricsProvider>();
         return
         [
-            new("overview", "Genel Bakış", SymbolRegular.Home24, nav => new OverviewViewModel(monitor, engine, reminders, settings, autoShutdown, nav)),
-            new("health", "Sistem Sağlığı", SymbolRegular.DesktopPulse24, nav => new SystemHealthViewModel(monitor, settings, nav)),
+            new("overview", "Genel Bakış", SymbolRegular.Home24, nav => new OverviewViewModel(monitor, engine, reminders, settings, autoShutdown, analysis, nav)),
+            new("health", "Sistem Sağlığı", SymbolRegular.DesktopPulse24, nav => new SystemHealthViewModel(monitor, settings, analysis, () => metrics.GpuByPid, nav)),
             new("ergonomics", "Kullanım & Sağlık", SymbolRegular.PersonHeart24, nav => new ErgonomicsViewModel(monitor, engine, reminders, history, settings, nav)),
-            new("maintenance", "Bakım", SymbolRegular.Wrench24, _ => new PlaceholderViewModel("Bakım", "Aşama 3'te geliyor",
-                "Ölçülen verilere göre kişiselleştirilmiş bakım önerileri: geçici dosya temizliği (yalnızca onayınızla), " +
-                "gereksiz başlangıç programları, güncellemeler, yeniden başlatma, toz temizliği ve termal macun, SSD/HDD ömrü, batarya bakımı. " +
-                "Her öneri için Ne? Neden? Nasıl? ve risk seviyesi gösterilecek.")),
+            new("maintenance", "Bakım", SymbolRegular.Wrench24, _ => new MaintenanceViewModel(analysis, settings, sp.GetRequiredService<ToastNotifier>())),
             new("reports", "Raporlar", SymbolRegular.DataPie24, _ => new PlaceholderViewModel("Raporlar", "Aşama 4'te geliyor",
                 "Uygulama bazlı ekran süresi, kategoriler (Verimli / Eğlence / İletişim), günlük hedef ve limitler, " +
                 "günlük/haftalık pasta grafik ve zaman çizelgesi, geçen haftayla karşılaştırma. " +
@@ -315,6 +323,7 @@ public partial class App : Application
             _mainWindow?.Close();
             _services.GetService<TrayService>()?.Dispose();
             _services.GetService<AutoShutdownService>()?.Dispose();
+            _services.GetService<SystemAnalysisService>()?.Dispose();
             var monitor = _services.GetService<MonitoringService>();
             monitor?.Stop();
             monitor?.Dispose();

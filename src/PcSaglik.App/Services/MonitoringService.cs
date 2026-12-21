@@ -40,6 +40,9 @@ public sealed class MonitoringService : IDisposable
 
     public SystemSnapshot? Latest { get; private set; }
     public HealthScore? LatestScore { get; private set; }
+
+    /// <summary>Periyodik sistem taramasının sonucu (disk sağlığı, pil, güncellemeler). Sağlık Skoruna dahil edilir.</summary>
+    public Core.Analysis.SystemFacts? Facts { get; set; }
     public MetricHistory History { get; } = new();
 
     public TimeSpan ScreenTimeToday { get; private set; }
@@ -137,7 +140,7 @@ public sealed class MonitoringService : IDisposable
             History.Add("cpuTemp", _lastSensors.CpuTemperatureC);
             History.Add("gpuTemp", _lastSensors.GpuTemperatureC);
 
-            LatestScore = HealthScoreCalculator.Calculate(snapshot, _settings.Current.Thresholds);
+            LatestScore = HealthScoreCalculator.Calculate(snapshot, _settings.Current.Thresholds, Facts, _settings.Current.Maintenance);
             Latest = snapshot;
             _tick++;
             _consecutiveErrors = 0;

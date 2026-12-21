@@ -77,3 +77,39 @@ Ekran süresine yalnızca son 2 dk içinde girdi olan (veya tam ekran kullanıla
 Bir engel veya meşguliyet olduğunda "sakin" sayacı sıfırlanır; işlem ancak tam bekleme süresi kesintisiz sakin geçerse başlar.
 Uygulama açılışında, iptalden sonra ve uyku dönüşünde de sayaç baştan başlar. Bir işlem uygulandıktan sonra kullanıcı
 girdi yapana kadar yeniden tetiklenmez.
+
+## Bakım önerileri
+
+| Ayar (`settings.json` → `Maintenance`) | Varsayılan | Aralık |
+|---|---|---|
+| `TempMinAgeDays`: geçici dosya en az kaç günlük olunca silinebilir | 2 gün | 1–90 |
+| `TempSuggestGb`: temizlik önerisi eşiği | 1 GB | 0,1–500 |
+| `RecycleBinSuggestGb`: Geri Dönüşüm Kutusu önerisi eşiği | 2 GB | 0,1–500 |
+| `StartupAppsSuggestCount`: etkin başlangıç uygulaması sayısı | 8 | 1–100 |
+| `UpdateSuggestDays`: son Windows (KB) güncellemesinden bu yana | 35 gün | 7–365 |
+| `GpuDriverSuggestDays`: ekran kartı sürücüsü yaşı | 180 gün | 30–1000 |
+| `BatteryWarningPercent` / `BatteryCriticalPercent`: pil sağlığı | %80 / %60 altı | 20–100 / 10–uyarı |
+| `HotMinutesSuggest`: son 7 günde dikkat eşiği üzerinde geçen dakika | 30 dk | 1–10.000 |
+| `SsdWearWarningPercent`: SSD ömür kullanımı (yalnızca yönetici modunda okunur) | %80 | 10–100 |
+
+Bu eşikler şimdilik `settings.json` üzerinden değiştirilebilir; Ayarlar ekranına Aşama 4'te eklenecek.
+
+### Sağlık Skoru kesintileri (Aşama 3 eklemeleri)
+
+| Kalem | Dikkat | Kritik |
+|---|---|---|
+| Disk sağlığı (Windows bildirimi) | −10 (Uyarı) | −25 (Sağlıksız) |
+| Sıcaklık geçmişi (7 gün) | −5 (≥ 30 dk eşik üzerinde) | −8 (kritik sıcaklığa ulaşıldı) |
+| Windows güncellemeleri | −5 (yeniden başlatma bekliyor veya ≥ 35 gün) | — |
+| Pil sağlığı (yalnızca dizüstü) | −3 (< %80) | −8 (< %60) |
+
+Okunamayan kalemler puan düşürmez ("Veri yok").
+
+### Tarama sıklığı
+
+| Ne | Ne zaman |
+|---|---|
+| Disk sağlığı, başlangıç uygulamaları, temizlenebilir alan, sıcaklık geçmişi | Açılıştan 1 dk sonra, sonra 6 saatte bir |
+| Pil raporu, Windows Update geçmişi, ekran kartı sürücüleri | 12 saatte bir |
+| İşlem listesi ("Neden?" ve uygulama tablosu) | Yalnızca Sistem Sağlığı ekranı açıkken, her ölçümde |
+

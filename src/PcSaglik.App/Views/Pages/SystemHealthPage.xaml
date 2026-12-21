@@ -6,6 +6,22 @@
              xmlns:c="clr-namespace:PcSaglik.App.Controls"
              xmlns:h="clr-namespace:PcSaglik.Core.Health;assembly=PcSaglik.Core"
              xmlns:m="clr-namespace:PcSaglik.Core.Models;assembly=PcSaglik.Core">
+    <UserControl.Resources>
+        <DataTemplate x:Key="InfoRowTemplate" DataType="{x:Type vm:InfoRow}">
+            <Grid Margin="0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="230" />
+                    <ColumnDefinition Width="230" />
+                    <ColumnDefinition Width="100" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Body}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <ContentPresenter Grid.Column="2" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" VerticalAlignment="Top" />
+                <TextBlock Grid.Column="3" Text="{Binding Note}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,24,16,24">
             <TextBlock Text="Sistem Sağlığı" Style="{StaticResource PageTitle}" />
@@ -54,25 +70,111 @@
             </Grid>
 
             <TextBlock Text="Canlı değerler" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="Bir değerin ne anlama geldiğini ve neden bu seviyede olduğunu görmek için &quot;Neden?&quot;e basın."
+                       Style="{StaticResource Caption}" Margin="0,-6,0,8" />
             <Border Style="{StaticResource CardBorder}">
                 <ItemsControl ItemsSource="{Binding Rows}">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:MetricRow}">
-                            <Grid Margin="0,6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="180" />
-                                    <ColumnDefinition Width="130" />
-                                    <ColumnDefinition Width="100" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" Style="{StaticResource Body}" />
-                                <ContentPresenter Grid.Column="2" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
-                                <TextBlock Grid.Column="3" Text="{Binding Note}" Style="{StaticResource Caption}" />
-                            </Grid>
+                        <DataTemplate DataType="{x:Type vm:MetricRowViewModel}">
+                            <StackPanel Margin="0,4">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="180" />
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" Style="{StaticResource Body}" VerticalAlignment="Center" />
+                                    <ContentPresenter Grid.Column="2" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="3" Text="{Binding Note}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <ToggleButton Grid.Column="4" Content="Neden?" IsChecked="{Binding IsExpanded}" Padding="10,3" MinWidth="76" />
+                                </Grid>
+                                <Border Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVis}}" Margin="0,8,0,4" Padding="12,10"
+                                        CornerRadius="6" Background="{DynamicResource ControlFillColorSecondaryBrush}">
+                                    <TextBlock Text="{Binding Why}" Style="{StaticResource Body}" TextWrapping="Wrap" LineHeight="20" />
+                                </Border>
+                            </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+            </Border>
+
+            <DockPanel Margin="0,0,0,0">
+                <ComboBox DockPanel.Dock="Right" Width="160" ItemsSource="{x:Static vm:SystemHealthViewModel.SortOptions}" SelectedItem="{Binding SelectedSort}"
+                          VerticalAlignment="Bottom" Margin="0,0,0,10" />
+                <TextBlock DockPanel.Dock="Right" Text="Sırala:" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="0,0,8,18" />
+                <TextBlock Text="En çok kaynak kullanan uygulamalar" Style="{StaticResource SectionTitle}" />
+            </DockPanel>
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="80" />
+                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="70" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Uygulama ve ne olduğu" Style="{StaticResource Caption}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="1" Text="İşlemci" Style="{StaticResource Caption}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="2" Text="Bellek" Style="{StaticResource Caption}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="3" Text="Okuma/yazma" Style="{StaticResource Caption}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="4" Text="GPU" Style="{StaticResource Caption}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Processes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ProcessRow}">
+                                <Grid Margin="0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="80" />
+                                        <ColumnDefinition Width="100" />
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="70" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Style="{StaticResource Body}" />
+                                            <Border Margin="8,1,0,0" Padding="6,0" CornerRadius="4" VerticalAlignment="Center"
+                                                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                    Visibility="{Binding IsSystem, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="Windows" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding What}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Tip}" Style="{StaticResource Caption}" TextWrapping="Wrap" FontStyle="Italic"
+                                                   Visibility="{Binding Tip, Converter={StaticResource EmptyToCollapsed}}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Cpu}" Style="{StaticResource Body}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Memory}" Style="{StaticResource Body}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="3" Text="{Binding Io}" Style="{StaticResource Body}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="4" Text="{Binding Gpu}" Style="{StaticResource Body}" HorizontalAlignment="Right" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding ProcessNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Content="Şimdi tara" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding ScanCommand}"
+                           IsEnabled="{Binding IsScanning, Converter={StaticResource InvertBool}}" VerticalAlignment="Bottom" Margin="0,0,0,10" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding ScanStatus}" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="0,0,12,18" />
+                <TextBlock Text="Donanım ve güncellemeler" Style="{StaticResource SectionTitle}" />
+            </DockPanel>
+            <Border Style="{StaticResource CardBorder}">
+                <ItemsControl ItemsSource="{Binding Hardware}" ItemTemplate="{StaticResource InfoRowTemplate}" />
+            </Border>
+
+            <TextBlock Text="Son 24 saat ve 7 gün" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Trends}" ItemTemplate="{StaticResource InfoRowTemplate}" />
+                    <TextBlock Text="Ayrıntılı 24 saat / 7 gün grafikleri Aşama 4'te eklenecek." Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                </StackPanel>
             </Border>
 
             <TextBlock Text="Disk doluluğu" Style="{StaticResource SectionTitle}" />
@@ -122,8 +224,7 @@
                 </StackPanel>
             </Border>
 
-            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
-                       Text="Aşama 3'te eklenecek: en çok kaynak kullanan işlemler ve ne oldukları, sıcaklık–yük ilişkisi, başlangıç programlarının etkisi, SMART disk sağlığı, batarya sağlığı ve 24 saat / 7 günlük trendler." />
+            <ui:Button Content="Bakım önerilerine git" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding OpenMaintenanceCommand}" Margin="0,8,0,0" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

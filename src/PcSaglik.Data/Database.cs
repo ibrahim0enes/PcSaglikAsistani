@@ -57,6 +57,18 @@ public sealed class Database
         );
         CREATE INDEX ix_power_events_ts ON power_events(ts);
         """,
+        // v3 (Aşama 3): kullanıcı onayıyla yapılan bakım işlemleri (geçici dosya temizliği, Geri Dönüşüm Kutusu).
+        """
+        CREATE TABLE maintenance_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ts INTEGER NOT NULL,
+            action TEXT NOT NULL,             -- MaintenanceActionKind
+            items INTEGER NOT NULL DEFAULT 0,
+            bytes INTEGER NOT NULL DEFAULT 0,
+            detail TEXT
+        );
+        CREATE INDEX ix_maintenance_events_ts ON maintenance_events(ts);
+        """,
     ];
 
     public Database(string path, ILogger<Database> log)

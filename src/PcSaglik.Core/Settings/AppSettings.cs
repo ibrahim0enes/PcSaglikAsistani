@@ -17,6 +17,7 @@ public sealed class AppSettings
     public ThresholdSettings Thresholds { get; set; } = new();
     public ErgonomicsSettings Ergonomics { get; set; } = new();
     public AutoShutdownSettings AutoShutdown { get; set; } = new();
+    public MaintenanceSettings Maintenance { get; set; } = new();
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -35,10 +36,12 @@ public sealed class AppSettings
         Thresholds ??= new();
         Ergonomics ??= new();
         AutoShutdown ??= new();
+        Maintenance ??= new();
         Monitoring.Normalize();
         Thresholds.Normalize();
         Ergonomics.Normalize();
         AutoShutdown.Normalize();
+        Maintenance.Normalize();
         return this;
     }
 

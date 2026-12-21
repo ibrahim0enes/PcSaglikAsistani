@@ -1,3 +1,4 @@
+using PcSaglik.Core.Analysis;
 using PcSaglik.Core.Models;
 using PcSaglik.Core.Settings;
 
@@ -13,12 +14,13 @@ public sealed record HealthScore(int Value, StatusLevel Level, IReadOnlyList<Sco
 }
 
 /// <summary>
-/// 0–100 Sağlık Skoru (Aşama 1 ön sürümü: anlık ölçümlere dayanır). 100'den başlar, her sorun için puan düşer.
-/// Aşama 3'te geçmiş trendler, SMART ve batarya sağlığı eklenecektir.
+/// 0–100 Sağlık Skoru. 100'den başlar, her sorun için puan düşer. Anlık ölçümler (sıcaklık, RAM, disk doluluğu,
+/// çalışma süresi) ile periyodik taramadan gelen yavaş değişen bilgiler (disk sağlığı, pil, güncellemeler,
+/// 7 günlük sıcaklık geçmişi) birlikte değerlendirilir. Veri olmayan kalem puan düşürmez, "veri yok" olarak görünür.
 /// </summary>
 public static class HealthScoreCalculator
 {
-    public static HealthScore Calculate(SystemSnapshot s, ThresholdSettings t)
+    public static HealthScore Calculate(SystemSnapshot s, ThresholdSettings t, SystemFacts? facts = null, MaintenanceSettings? ms = null)
     {
         var items = new List<ScoreItem>
         {
@@ -32,6 +34,14 @@ public static class HealthScoreCalculator
             Disk(s.Metrics, t),
             Uptime(s.Metrics, t),
         };
+        if (facts is not null)
+        {
+            ms ??= new MaintenanceSettings();
+            items.Add(DiskHealthItem(facts));
+            if (TemperatureHistoryItem(facts.History, t, ms) is { } th) items.Add(th);
+            items.Add(UpdatesItem(facts.Updates, ms, s.Timestamp));
+            if (facts.HasBattery) items.Add(BatteryItem(facts, ms));
+        }
 
         var score = Math.Clamp(100 - items.Sum(i => i.Penalty), 0, 100);
         var level = score >= 80 ? StatusLevel.Good : score >= 60 ? StatusLevel.Warning : StatusLevel.Critical;
@@ -89,5 +99,55 @@ public static class HealthScoreCalculator
             return new(title, StatusLevel.Warning, 5, $"Bilgisayar {Format.Duration(m.Uptime)} süredir yeniden başlatılmadı",
                 "Yeniden başlatmak bekleyen güncellemeleri tamamlar ve bellekte biriken sızıntıları temizler. (Not: 'Kapat' komutu hızlı başlangıç nedeniyle bu süreyi sıfırlamayabilir.)");
         return new(title, StatusLevel.Good, 0, $"{Format.Duration(m.Uptime)}", null);
+    }
+
+    private static ScoreItem DiskHealthItem(SystemFacts f)
+    {
+        const string title = "Disk sağlığı";
+        if (f.Disks is not { Count: > 0 } disks)
+            return new(title, StatusLevel.Unknown, 0, f.DisksError ?? "Disk sağlık bilgisi henüz okunmadı", null);
+        const string advice = "Önemli dosyalarınızı hemen yedekleyin ve diski değiştirmeyi planlayın. Ayrıntılar Bakım ekranında.";
+        var bad = disks.Where(d => d.Health == DiskHealth.Unhealthy).ToList();
+        if (bad.Count > 0) return new(title, StatusLevel.Critical, 25, $"{string.Join(", ", bad.Select(d => d.Name))}: Windows 'sağlıksız' bildiriyor", advice);
+        var warn = disks.Where(d => d.Health == DiskHealth.Warning).ToList();
+        if (warn.Count > 0) return new(title, StatusLevel.Warning, 10, $"{string.Join(", ", warn.Select(d => d.Name))}: Windows uyarı bildiriyor", advice);
+        if (disks.All(d => d.Health == DiskHealth.Unknown)) return new(title, StatusLevel.Unknown, 0, "Diskler sağlık bilgisi paylaşmıyor", null);
+        return new(title, StatusLevel.Good, 0, disks.Count == 1 ? "Disk sağlıklı" : $"{disks.Count} diskin hepsi sağlıklı", null);
+    }
+
+    private static ScoreItem? TemperatureHistoryItem(TemperatureHistory? h, ThresholdSettings t, MaintenanceSettings ms)
+    {
+        if (h is null || h.MinutesWithData7d == 0 || (h.CpuMax7d is null && h.GpuMax7d is null)) return null;
+        const string title = "Sıcaklık geçmişi (7 gün)";
+        const string advice = "Hava deliklerini temizleyin ve sert zeminde kullanın. Ayrıntılar Bakım ekranında.";
+        var hot = Math.Max(h.CpuHotMinutes7d, h.GpuHotMinutes7d);
+        var critical = h.CpuMax7d >= t.CpuTempCriticalC || h.GpuMax7d >= t.GpuTempCriticalC;
+        if (critical) return new(title, StatusLevel.Critical, 8, $"Kritik sıcaklığa ulaşıldı ({hot} dk dikkat eşiği üzerinde)", advice);
+        if (hot >= ms.HotMinutesSuggest) return new(title, StatusLevel.Warning, 5, $"{hot} dk dikkat eşiği üzerinde", advice);
+        return new(title, StatusLevel.Good, 0, hot == 0 ? "Dikkat eşiği hiç aşılmadı" : $"Yalnızca {hot} dk eşik üzerinde", null);
+    }
+
+    private static ScoreItem UpdatesItem(UpdateInfo? u, MaintenanceSettings ms, DateTime now)
+    {
+        const string title = "Windows güncellemeleri";
+        if (u is null) return new(title, StatusLevel.Unknown, 0, "Güncelleme bilgisi henüz okunmadı", null);
+        if (u.Error is not null) return new(title, StatusLevel.Unknown, 0, u.Error, null);
+        if (u.RebootRequired)
+            return new(title, StatusLevel.Warning, 5, "Kurulan bir güncelleme yeniden başlatma bekliyor", "Çalışmanızı kaydedip yeniden başlatın.");
+        if (u.LastQualityUpdate is not { } last) return new(title, StatusLevel.Unknown, 0, "Güncelleme geçmişi boş", null);
+        var days = (int)(now - last).TotalDays;
+        if (days >= ms.UpdateSuggestDays)
+            return new(title, StatusLevel.Warning, 5, $"Son güncelleme {days} gün önce", "Ayarlar → Windows Update → Güncelleştirmeleri denetle.");
+        return new(title, StatusLevel.Good, 0, days <= 0 ? "Son güncelleme bugün" : $"Son güncelleme {days} gün önce", null);
+    }
+
+    private static ScoreItem BatteryItem(SystemFacts f, MaintenanceSettings ms)
+    {
+        const string title = "Pil sağlığı";
+        if (f.Battery?.HealthPercent is not { } h) return new(title, StatusLevel.Unknown, 0, f.BatteryError ?? "Pil kapasitesi okunamadı", null);
+        const string advice = "Prizde kullanıyorsanız üreticinin şarj sınırlama özelliğini açın. Ayrıntılar Bakım ekranında.";
+        if (h < ms.BatteryCriticalPercent) return new(title, StatusLevel.Critical, 8, $"Tasarım kapasitesinin %{h:0}'i", advice);
+        if (h < ms.BatteryWarningPercent) return new(title, StatusLevel.Warning, 3, $"Tasarım kapasitesinin %{h:0}'i", advice);
+        return new(title, StatusLevel.Good, 0, $"Tasarım kapasitesinin %{h:0}'i", null);
     }
 }

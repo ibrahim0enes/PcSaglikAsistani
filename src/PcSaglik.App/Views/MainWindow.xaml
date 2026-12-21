@@ -12,6 +12,7 @@
         <DataTemplate DataType="{x:Type vm:SystemHealthViewModel}"><pages:SystemHealthPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ErgonomicsViewModel}"><pages:ErgonomicsPage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><pages:SettingsPage /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MaintenanceViewModel}"><pages:MaintenancePage /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}"><pages:PlaceholderPage /></DataTemplate>
     </ui:FluentWindow.Resources>
     <Grid>

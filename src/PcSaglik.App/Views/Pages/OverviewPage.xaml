@@ -122,18 +122,21 @@
             </Border>
             <ItemsControl ItemsSource="{Binding Recommendations}">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type h:ScoreItem}">
+                    <DataTemplate DataType="{x:Type vm:TopRecommendation}">
                         <Border Style="{StaticResource CardBorder}">
                             <DockPanel>
                                 <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Margin="0,0,14,0"
                                         Background="{Binding Level, Converter={StaticResource StatusBrush}}" />
+                                <ui:Button DockPanel.Dock="Right" Content="Ayrıntılar" VerticalAlignment="Center" Margin="12,0,0,0"
+                                           Command="{Binding DataContext.OpenTargetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                           CommandParameter="{Binding Target}" />
                                 <StackPanel>
                                     <DockPanel>
                                         <ContentPresenter DockPanel.Dock="Right" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Style="{StaticResource Body}" />
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Reason, StringFormat='Neden: {0}'}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
-                                    <TextBlock Text="{Binding Advice, StringFormat='Ne yapmalı: {0}'}" Style="{StaticResource Body}" Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding Reason, StringFormat='Neden: {0}'}" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Advice, StringFormat='Ne yapmalı: {0}'}" Style="{StaticResource Body}" Margin="0,4,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>

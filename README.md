@@ -3,9 +3,9 @@
 Bilgisayarı verimli ve sağlıklı kullanmaya yardım eden, sistem tepsisinde hafifçe çalışan bir Windows 10/11 uygulaması.
 Arayüz Türkçedir. **Tüm veriler bu bilgisayarda kalır, internete hiçbir veri gönderilmez.**
 
-> Durum: **Aşama 2 tamam.** Tepsi uygulaması, canlı izleme, Genel Bakış, Sistem Sağlığı (ön sürüm), mola hatırlatmaları,
-> akıllı boşta kalma algılama ve test modlu güvenli otomatik kapatma.
-> Aşama 3: "Neden?" analizi + bakım · Aşama 4: raporlar + kurulum dosyası.
+> Durum: **Aşama 3 tamam.** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli otomatik
+> kapatma, "Neden?" açıklamalı Sistem Sağlığı, genişletilmiş Sağlık Skoru ve onaylı tek tık işlemli Bakım ekranı.
+> Aşama 4: raporlar, grafikler, ayar ekranının tamamlanması + kurulum dosyası.
 
 ## Gereksinimler
 
@@ -36,9 +36,10 @@ Komut satırı bayrakları:
 dotnet test --project tests/PcSaglik.Core.Tests
 ```
 
-48 birim testi; ergonomi motorunu (mola algılama, rahatsız etmeme, erteleme, uzun kullanım kademeleri, uyku dönüşü),
+73 birim testi; ergonomi motorunu (mola algılama, rahatsız etmeme, erteleme, uzun kullanım kademeleri, uyku dönüşü),
 otomatik kapatma motorunu (eşik ortalamaları, engeller, gece aralığı, iptal/erteleme/duraklatma, tek seferlik uygulama,
-uyku dönüşü, test modu), Sağlık Skorunu, dakikalık özetleri ve ayar doğrulamasını kapsar.
+uyku dönüşü, test modu), bakım önerilerini (her kural, öncelik sırası, risk seviyeleri, eksik veri), "Neden?" açıklamalarını,
+Sağlık Skorunu (disk/pil/güncelleme dahil), dakikalık özetleri ve ayar doğrulamasını kapsar.
 
 ### Aşama 1'i elle test etme
 
@@ -102,6 +103,62 @@ nedeniyle `data.db` → `power_events` tablosuna ve günlük dosyasına yazılı
 4. **Duraklatma:** Tepsi menüsü → Otomatik kapatmayı geçici durdur → 1 saat. Genel Bakış'ta durum "Geçici olarak durduruldu" olur.
 5. Gerçek işlemi denemek isterseniz test modunu kapatın (onay istenir) ve önce açık belgelerinizi kaydedin.
 
+## Sistem analizi ve bakım (Aşama 3)
+
+**Sistem Sağlığı ekranı**
+- Her canlı değerin yanında **Neden?** düğmesi: değerin ne anlama geldiği, şu anki seviyenin nedeni, en çok kullanan
+  uygulamalar (ne oldukları ile) ve ne yapılabileceği. Sıcaklık yükle birlikte yorumlanır: yük altında sıcak = beklenir,
+  boştayken sıcak = soğutma sorunu belirtisi.
+- **En çok kaynak kullanan uygulamalar:** işlemci, bellek, okuma/yazma veya ekran kartına göre sıralanır; aynı adlı işlemler
+  birleştirilir (ör. `chrome ×24`). Sık görülen ~100 işlem için Türkçe "ne olduğu" açıklaması ve "Windows" etiketi vardır.
+  Liste tek bir sistem çağrısıyla (`NtQuerySystemInformation`) ve yalnızca bu ekran açıkken ölçülür.
+- **Donanım ve güncellemeler:** disk sağlığı (Windows'un bildirdiği SMART durumu), pil sağlığı (tasarım/tam şarj kapasitesi),
+  son Windows güncellemesi, bekleyen yeniden başlatma, ekran kartı sürücü tarihleri.
+- **Son 24 saat / 7 gün:** dakikalık özetlerden sıcaklık, yük ve bellek ortalamaları (grafikler Aşama 4'te).
+
+**Sağlık Skoru** artık disk sağlığı, pil sağlığı, Windows güncellemeleri ve 7 günlük sıcaklık geçmişini de içerir.
+Okunamayan kalem puan düşürmez, "Veri yok" olarak görünür.
+
+**Bakım ekranı:** öneriler önceliğe göre sıralanır; her kartta **Ne? Neden? Nasıl? Risk** ve varsa bir işlem düğmesi bulunur.
+
+| Öneri | Ne zaman | İşlem |
+|---|---|---|
+| Disk sağlığı / SSD ömrü | Windows "Uyarı/Sağlıksız" bildirirse; SSD aşınması ≥ %80 (yönetici modunda) | Disk ayarlarını aç |
+| Disk dolu | Doluluk ≥ %85 | Depolama ayarlarını aç |
+| Geçici dosyalar | 2 günden eski geçici dosyalar ≥ 1 GB | **Temizle…** (onaylı) |
+| Geri Dönüşüm Kutusu | ≥ 2 GB | **Boşalt…** (onaylı, "önce içine bak" seçeneğiyle) |
+| Güncelleme yeniden başlatma bekliyor / güncellemeler eski | Bekleyen yeniden başlatma; son KB güncellemesi ≥ 35 gün | Windows Update'i aç |
+| Yeniden başlatın | Çalışma süresi ≥ 7 gün | — |
+| Fiziksel bakım (soğutma) | Son 7 günde ≥ 30 dk dikkat eşiği üzerinde veya kritik sıcaklık | — (toz temizliği / termal macun rehberi) |
+| Başlangıç uygulamaları | ≥ 8 etkin uygulama | Başlangıç ayarlarını aç |
+| Ekran kartı sürücüsü | ≥ 180 gün eski | İsteğe bağlı güncelleştirmeler |
+| Pil bakımı | Pil sağlığı < %80 | — (şarj sınırlama önerisi) |
+| Bellek sürekli dolu | 7 günlük ortalama ≥ %80 | — |
+
+**Güvenlik:**
+- Tek tıkla yapılan işlemler yalnızca **geçici dosya temizliği** ve **Geri Dönüşüm Kutusu**dur; ikisi de önce ne silineceğini
+  (dosya sayısı, boyut) gösterip onay ister. Diğer düğmeler yalnızca ilgili Windows Ayarlar sayfasını açar (`ms-settings:`).
+- Geçici dosya temizliği yalnızca `%LOCALAPPDATA%\Temp` içinde çalışır. `TEMP` değişkeni başka bir yeri gösteriyorsa hiç çalışmaz.
+  Silinecek dosyanın hem oluşturulma hem değiştirilme zamanı 2 günden eski olmalıdır, yani az önce çıkarılmış eski tarihli
+  dosyalar korunur. Kullanımdaki, salt okunur ve sistem dosyaları atlanır. Bağlantı noktalarının (junction/symlink) içine girilmez.
+- Kayıt defteri temizliği, hizmet kapatma, "RAM temizleme" ve sistem dosyası değişikliği **yapılmaz**. Başlangıç uygulamaları
+  yalnızca okunur; kapatmak Windows'un kendi ekranından yapılır.
+- Her bakım işlemi zamanı, silinen dosya sayısı ve açılan alanla `data.db` → `maintenance_events` tablosuna yazılır.
+
+**Tarama:** açılıştan 1 dk sonra ve 6 saatte bir arka planda, düşük öncelikle yapılır. Pil raporu (`powercfg /batteryreport`),
+güncelleme geçmişi ve sürücüler 12 saatte bir okunur. Tümü yönetici izni gerektirmez. Bakım ve Sistem Sağlığı ekranlarından
+elle de taranabilir.
+
+### Aşama 3'ü elle test etme
+
+1. Uygulamayı açın, 1 dk bekleyin (veya Sistem Sağlığı → **Şimdi tara**). "Donanım ve güncellemeler" kartı disk, pil,
+   Windows Update ve sürücü bilgisiyle dolar.
+2. Sistem Sağlığı → bir değerin **Neden?** düğmesine basın. Bir şey derleyin veya oyun açın; açıklamadaki "en çok kullananlar"
+   ve uygulama listesi değişir. "Sırala" ile bellek/okuma-yazma/ekran kartına göre sıralayın.
+3. Bakım ekranında kartları inceleyin. **Temizle…** onay penceresi silinecek dosya sayısını ve boyutu gösterir; **Vazgeç** hiçbir
+   şeyi silmez. Temizlik yapılırsa sonuç ve "Son bakım işlemleri" listesi güncellenir.
+4. Genel Bakış → "Öne çıkan öneriler" en önemli 3 öneriyi gösterir; **Ayrıntılar** ilgili ekrana gider.
+
 ## Gelişmiş sensörler (CPU sıcaklığı, fanlar)
 
 CPU sıcaklığı ve fan hızları donanıma doğrudan erişim gerektirir; Windows bunu yalnızca yönetici iznine açar.
@@ -132,9 +189,11 @@ gerektirmez.
 
 - Klavye/fare kancası kurulmaz; yalnızca **son girdinin zamanı** (`GetLastInputInfo`) okunur.
 - Pencere başlıkları kaydedilmez.
+- Sistem taraması yalnızca okur: disk sağlığı ve sürücüler WMI'dan, pil Windows'un pil raporundan, güncelleme geçmişi
+  Windows Update API'sinden, başlangıç uygulamaları kayıt defterinden **okunarak** alınır. Hiçbir şey internete gönderilmez.
 - Mikrofon için yalnızca Windows'un "şu an kullanımda mı" kaydı okunur (toplantı algılama); ses kaydedilmez.
 - Ses çalıyor mu? sorusu için yalnızca çıkış aygıtlarının anlık seviyesi (0–1) okunur; ses içeriği okunmaz.
-- Dakikalık ölçüm özetleri 7 gün; hatırlatma, mola ve kapatma olayları 180 gün saklanır.
+- Dakikalık ölçüm özetleri 7 gün; hatırlatma, mola, kapatma ve bakım olayları 180 gün saklanır.
 - Bozuk ayar dosyası `settings.json.bozuk-<tarih>.json` olarak yedeklenir ve varsayılanlarla devam edilir.
 
 ## Ölçülen kaynak kullanımı (Debug derlemesi)
@@ -145,6 +204,7 @@ Test makinesi: 32 iş parçacıklı CPU, RTX 4080 Laptop + Intel iGPU.
 |---|---|---|---|
 | Yalnızca tepside | **67 MB** | 150 MB | tek çekirdeğin %0,57'si (toplamın %0,02'si) |
 | Tepside + otomatik kapatma engel denetimleri sürekli | 73 MB | — | tek çekirdeğin %0,52'si |
+| Tepside, sistem taramasından sonra (Aşama 3) | 60–62 MB | — | tek çekirdeğin %0,4'ü; taramanın kendisi ~4 sn CPU |
 | Pencere açık | 98 MB | 205 MB | tek çekirdeğin ~%2,8'i |
 
 \* Çalışma kümesi, diğer işlemlerle paylaşılan Windows/.NET DLL'lerini de sayar. Görev Yöneticisi'nin "Bellek" sütunu özel belleğe yakındır.
@@ -152,14 +212,17 @@ Test makinesi: 32 iş parçacıklı CPU, RTX 4080 Laptop + Intel iGPU.
 Bu değerlere ulaşmak için arayüz **yazılım çizimi** kullanır. Donanım çizimi hibrit GPU'lu dizüstülerde hem Intel hem NVIDIA
 Direct3D sürücülerini yükleyip ~150 MB ek bellek tüketiyordu. Ölçüm aralığı pencere kapalıyken 5 sn'ye çıkar, sensörler 10 sn'de bir okunur.
 Otomatik kapatma engelleri (ses, uyku istekleri, işlem listesi) yalnızca özellik açıkken ve kullanıcı en az 1 dk boştayken
-denetlenir; işlem listesi en fazla 20 sn'de bir okunur.
+denetlenir; işlem listesi en fazla 20 sn'de bir okunur. Sistem taraması on binlerce dosya ve WMI/COM nesnesi işler; bittikten
+sonra çöp toplayıcı bir kez "agresif" modda çalıştırılarak bellek işletim sistemine geri verilir (önce 101 MB, sonra 60 MB).
 
 ## Mimari
 
 ```
 src/
-  PcSaglik.Core      Saf iş mantığı (Windows'a bağımlı değil, test edilir): ayarlar, ergonomi motoru, sağlık skoru, özetleme
-  PcSaglik.Platform  Windows uygulamaları: P/Invoke, PDH sayaçları, LibreHardwareMonitor, etkinlik, zamanlanmış görev
+  PcSaglik.Core      Saf iş mantığı (Windows'a bağımlı değil, test edilir): ayarlar, ergonomi motoru, sağlık skoru, özetleme,
+                     otomatik kapatma motoru, bakım önerileri, "Neden?" açıklamaları, işlem kataloğu
+  PcSaglik.Platform  Windows uygulamaları: P/Invoke, PDH sayaçları, LibreHardwareMonitor, etkinlik, zamanlanmış görev,
+                     güç işlemleri, işlem örnekleyici, sistem bilgisi okuyucu (WMI, pil raporu, Windows Update), güvenli temizlik
   PcSaglik.Data      SQLite şeması (sürümlü geçişler) ve depolar
   PcSaglik.App       WPF + WPF-UI arayüzü, tepsi, bildirimler, izleme döngüsü
 tests/
@@ -169,12 +232,14 @@ tests/
 - **Tek izleme döngüsü** (`MonitoringService`): ölç → ergonomi motorunu besle → dakikalık özet → arayüzü bilgilendir.
   `AutoShutdownService` aynı turlara bağlanır, engelleri toplar ve kararı saf `AutoShutdownEngine`'e (Core) bırakır.
   Hiçbir ölçüm hatası döngüyü durdurmaz; okunamayan değerler "Veri yok" olur.
+- **Sistem analizi** (`SystemAnalysisService`): yavaş değişen bilgileri arka planda toplar (`SystemFacts`), Sağlık Skoruna verir
+  ve önerileri saf `MaintenanceAdvisor`'a (Core) ürettirir.
 - **Bildirimler:** Basit hatırlatmalar Windows toast bildirimidir. Uzun kullanım uyarıları (olası sonuçlar + esneme rehberi)
   ve yönetici modundaki tüm hatırlatmalar uygulama içi, odağı çalmayan bir pencerede gösterilir.
 - **Windows ile başlama:** Normal modda `HKCU\...\Run` kaydı, gelişmiş modda zamanlanmış görev. Debug derlemesi bu kaydı yazmaz.
 
 Kullanılan paketler: WPF-UI 4.3 (MIT), H.NotifyIcon.Wpf (MIT), CommunityToolkit.Mvvm (MIT), LibreHardwareMonitorLib (MPL-2.0),
-Microsoft.Data.Sqlite (MIT), Microsoft.Toolkit.Uwp.Notifications (MIT), Serilog (Apache-2.0), xUnit v3 (Apache-2.0).
+Microsoft.Data.Sqlite (MIT), Microsoft.Toolkit.Uwp.Notifications (MIT), System.Management (MIT), Serilog (Apache-2.0), xUnit v3 (Apache-2.0).
 
 ## .exe oluşturma
 

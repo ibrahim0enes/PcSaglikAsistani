@@ -23,6 +23,10 @@ public sealed class SystemMetricsProvider : ISystemMetricsProvider
     private DateTime _prevNetTime;
     private IReadOnlyList<DriveUsage> _drives = [];
     private DateTime _drivesRefreshed = DateTime.MinValue;
+    private volatile IReadOnlyDictionary<int, double> _gpuByPid = new Dictionary<int, double>();
+
+    /// <summary>Son örnekte işlem başına GPU 3D kullanımı (%). "Neden?" açıklamaları için; ek maliyeti yoktur.</summary>
+    public IReadOnlyDictionary<int, double> GpuByPid => _gpuByPid;
 
     public SystemMetricsProvider(ILogger<SystemMetricsProvider> log)
     {
@@ -57,6 +61,13 @@ public sealed class SystemMetricsProvider : ISystemMetricsProvider
                     .Select(g => g.Sum(x => x.Value))
                     .DefaultIfEmpty(0).Max();
                 gpu = Math.Clamp(gpu.Value, 0, 100);
+                var byPid = new Dictionary<int, double>();
+                foreach (var (name, value) in items)
+                {
+                    if (value <= 0 || PidOf(name) is not { } pid) continue;
+                    byPid[pid] = byPid.GetValueOrDefault(pid) + value;
+                }
+                _gpuByPid = byPid;
             }
         });
 
@@ -94,6 +105,13 @@ public sealed class SystemMetricsProvider : ISystemMetricsProvider
             Uptime = TimeSpan.FromMilliseconds(Environment.TickCount64),
             Drives = _drives,
         };
+    }
+
+    private static int? PidOf(string instance)
+    {
+        if (!instance.StartsWith("pid_", StringComparison.OrdinalIgnoreCase)) return null;
+        var end = instance.IndexOf('_', 4);
+        return end > 4 && int.TryParse(instance.AsSpan(4, end - 4), out var pid) ? pid : null;
     }
 
     private static string LuidOf(string instance)

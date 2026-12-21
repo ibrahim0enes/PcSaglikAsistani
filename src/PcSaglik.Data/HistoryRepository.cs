@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using PcSaglik.Core.Analysis;
 using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Monitoring;
 using PcSaglik.Core.Power;
@@ -116,6 +117,7 @@ public sealed class HistoryRepository(Database db)
             DELETE FROM usage_sessions WHERE start_ts < $e;
             DELETE FROM breaks WHERE ts < $e;
             DELETE FROM power_events WHERE ts < $e;
+            DELETE FROM maintenance_events WHERE ts < $e;
             """;
         cmd.Parameters.AddWithValue("$m", Database.ToUnix(DateTime.Now.AddDays(-minuteRetentionDays)));
         cmd.Parameters.AddWithValue("$e", Database.ToUnix(DateTime.Now.AddDays(-180)));
@@ -133,6 +135,67 @@ public sealed class HistoryRepository(Database db)
         cmd.Parameters.AddWithValue("$t", testMode ? 1 : 0);
         cmd.Parameters.AddWithValue("$r", (object?)reason ?? DBNull.Value);
         cmd.ExecuteNonQuery();
+    }
+
+    public void AddMaintenanceEvent(DateTime at, MaintenanceActionKind action, long items, long bytes, string? detail)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO maintenance_events(ts, action, items, bytes, detail) VALUES ($ts, $a, $i, $b, $d);";
+        cmd.Parameters.AddWithValue("$ts", Database.ToUnix(at));
+        cmd.Parameters.AddWithValue("$a", action.ToString());
+        cmd.Parameters.AddWithValue("$i", items);
+        cmd.Parameters.AddWithValue("$b", bytes);
+        cmd.Parameters.AddWithValue("$d", (object?)detail ?? DBNull.Value);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<MaintenanceEventRecord> RecentMaintenanceEvents(int limit)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT ts, action, items, bytes, detail FROM maintenance_events ORDER BY ts DESC, id DESC LIMIT $n;";
+        cmd.Parameters.AddWithValue("$n", limit);
+        using var r = cmd.ExecuteReader();
+        var list = new List<MaintenanceEventRecord>();
+        while (r.Read())
+        {
+            if (!Enum.TryParse<MaintenanceActionKind>(r.GetString(1), out var action)) continue;
+            list.Add(new MaintenanceEventRecord(Database.FromUnix(r.GetInt64(0)), action, r.GetInt64(2), r.GetInt64(3),
+                r.IsDBNull(4) ? null : r.GetString(4)));
+        }
+        return list;
+    }
+
+    /// <summary>Dakikalık özetlerden son 24 saat / 7 günün sıcaklık ve yük özeti. Veri yoksa alanlar null.</summary>
+    public TemperatureHistory GetTemperatureHistory(DateTime now, double cpuWarnC, double gpuWarnC)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT
+              AVG(CASE WHEN ts >= $d1 THEN cpu_temp END),
+              MAX(CASE WHEN ts >= $d1 THEN COALESCE(cpu_temp_max, cpu_temp) END),
+              MAX(COALESCE(cpu_temp_max, cpu_temp)),
+              SUM(CASE WHEN COALESCE(cpu_temp_max, cpu_temp) >= $cw THEN 1 ELSE 0 END),
+              AVG(CASE WHEN ts >= $d1 THEN gpu_temp END),
+              MAX(gpu_temp),
+              SUM(CASE WHEN gpu_temp >= $gw THEN 1 ELSE 0 END),
+              AVG(CASE WHEN ts >= $d1 THEN cpu END),
+              AVG(CASE WHEN ts >= $d1 THEN ram END),
+              AVG(ram),
+              COUNT(*)
+            FROM metrics_minute WHERE ts >= $d7;
+            """;
+        cmd.Parameters.AddWithValue("$d1", Database.ToUnix(now.AddDays(-1)));
+        cmd.Parameters.AddWithValue("$d7", Database.ToUnix(now.AddDays(-7)));
+        cmd.Parameters.AddWithValue("$cw", cpuWarnC);
+        cmd.Parameters.AddWithValue("$gw", gpuWarnC);
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return TemperatureHistory.Empty;
+        double? D(int i) => r.IsDBNull(i) ? null : r.GetDouble(i);
+        int I(int i) => r.IsDBNull(i) ? 0 : (int)r.GetInt64(i);
+        return new TemperatureHistory(D(0), D(1), D(2), I(3), D(4), D(5), I(6), D(7), D(8), D(9), I(10));
     }
 
     public IReadOnlyList<PowerEventRecord> RecentPowerEvents(int limit)
@@ -153,6 +216,9 @@ public sealed class HistoryRepository(Database db)
         return list;
     }
 }
+
+/// <summary>Kaydedilmiş bir bakım işlemi.</summary>
+public sealed record MaintenanceEventRecord(DateTime At, MaintenanceActionKind Action, long Items, long Bytes, string? Detail);
 
 /// <summary>Kaydedilmiş bir otomatik kapatma olayı.</summary>
 public sealed record PowerEventRecord(DateTime At, PowerEventKind Kind, PowerAction? Action, bool TestMode, string? Reason);
