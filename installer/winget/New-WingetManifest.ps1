@@ -44,7 +44,7 @@ if (-not $InstallerPath) {
 }
 if (-not (Test-Path $InstallerPath)) { throw "Kurulum dosyası bulunamadı: $InstallerPath" }
 $sha = (Get-FileHash $InstallerPath -Algorithm SHA256).Hash.ToUpperInvariant()
-$schema = '1.10.0'
+$schema = '1.28.0'
 $out = Join-Path $root "publish\winget\manifests\$($PublisherId.Substring(0,1).ToLowerInvariant())\$PublisherId\PcSaglikAsistani\$Version"
 New-Item -ItemType Directory -Force $out | Out-Null
 
@@ -72,6 +72,10 @@ InstallModes:
 - silentWithProgress
 UpgradeBehavior: install
 ProductCode: '{8E3C5D2A-6B1F-4C7E-9A2D-3F4B5C6D7E8F}_is1'
+AppsAndFeaturesEntries:
+- DisplayName: PC Sağlık Asistanı
+  Publisher: PC Sağlık Asistanı
+  ProductCode: '{8E3C5D2A-6B1F-4C7E-9A2D-3F4B5C6D7E8F}_is1'
 ReleaseDate: $(Get-Date -Format 'yyyy-MM-dd')
 Installers:
 - Architecture: x64
