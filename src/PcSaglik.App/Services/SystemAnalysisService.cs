@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using Microsoft.Extensions.Logging;
 using PcSaglik.Core.Analysis;
 using PcSaglik.Core.Models;
@@ -174,11 +176,11 @@ public sealed class SystemAnalysisService : IDisposable
             catch (Exception ex)
             {
                 _log.LogError(ex, "Geçici dosya temizliği başarısız");
-                return new CleanupResult(0, 0, 0, 0, "Temizlik sırasında beklenmeyen bir hata oluştu.");
+                return new CleanupResult(0, 0, 0, 0, L.T("Temizlik sırasında beklenmeyen bir hata oluştu."));
             }
         }).ConfigureAwait(false);
         Record(MaintenanceActionKind.CleanTemp, result,
-            $"{days} günden eski dosyalar; {result.SkippedFiles} dosya kullanımda/korumalı olduğu için atlandı; {result.DeletedFolders} boş klasör silindi");
+            L.F($"{days} günden eski dosyalar; {result.SkippedFiles} dosya kullanımda/korumalı olduğu için atlandı; {result.DeletedFolders} boş klasör silindi"));
         await RefreshCleanupAsync().ConfigureAwait(false);
         return result;
     }
@@ -192,7 +194,7 @@ public sealed class SystemAnalysisService : IDisposable
             catch (Exception ex)
             {
                 _log.LogError(ex, "Geri Dönüşüm Kutusu boşaltılamadı");
-                return new CleanupResult(0, 0, 0, 0, "Geri Dönüşüm Kutusu boşaltılamadı.");
+                return new CleanupResult(0, 0, 0, 0, L.T("Geri Dönüşüm Kutusu boşaltılamadı."));
             }
         }).ConfigureAwait(false);
         Record(MaintenanceActionKind.EmptyRecycleBin, result, null);

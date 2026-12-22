@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.Core.Settings;
 
@@ -10,6 +11,16 @@ public sealed class UsageCategory
     public string Name { get; set; } = "";
     /// <summary>#RRGGBB</summary>
     public string Color { get; set; } = "#8A8F98";
+
+    /// <summary>Hazır kategorilerin Türkçe adı ayar dosyasında anahtar olarak durur; kullanıcının verdiği adlar çevrilmez.</summary>
+    private static readonly string[] BuiltInNames = [L.N("Verimli"), L.N("Eğlence"), L.N("İletişim"), L.N("Diğer"), L.N("Kategori")];
+
+    /// <summary>Ekranda gösterilecek ad (hazır kategoriler seçili dilde).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DisplayName => BuiltInNames.Contains(Name) ? L.T(Name) : Name;
+
+    /// <summary>Düzenleme ekranındaki adı saklanacak ada çevirir: değiştirilmemiş hazır ad yine Türkçe anahtarıyla saklanır.</summary>
+    public static string ToStoredName(string shown) => BuiltInNames.FirstOrDefault(n => L.T(n) == shown.Trim()) ?? shown;
     /// <summary>Günlük hedef (dk). Ulaşılınca tebrik bildirimi. 0 = yok.</summary>
     public int DailyGoalMinutes { get; set; }
     /// <summary>Günlük sınır (dk). Aşılınca nazik uyarı. 0 = yok.</summary>
@@ -50,10 +61,10 @@ public sealed class UsageSettings
 
     public static List<UsageCategory> DefaultCategories() =>
     [
-        new() { Id = "productive", Name = "Verimli", Color = "#3BA55D", DailyGoalMinutes = 240 },
-        new() { Id = "fun", Name = "Eğlence", Color = "#E8833A", DailyLimitMinutes = 180 },
-        new() { Id = "communication", Name = "İletişim", Color = "#4C8BF5" },
-        new() { Id = OtherId, Name = "Diğer", Color = "#8A8F98" },
+        new() { Id = "productive", Name = L.N("Verimli"), Color = "#3BA55D", DailyGoalMinutes = 240 },
+        new() { Id = "fun", Name = L.N("Eğlence"), Color = "#E8833A", DailyLimitMinutes = 180 },
+        new() { Id = "communication", Name = L.N("İletişim"), Color = "#4C8BF5" },
+        new() { Id = OtherId, Name = L.N("Diğer"), Color = "#8A8F98" },
     ];
 
     public UsageCategory Category(string id) =>
@@ -72,7 +83,7 @@ public sealed class UsageSettings
             if (c.Id.Length == 0) c.Id = "c" + Guid.NewGuid().ToString("N")[..8];
             if (!ids.Add(c.Id)) continue;
             c.Name = (c.Name ?? "").Trim();
-            if (c.Name.Length == 0) c.Name = c.Id == OtherId ? "Diğer" : "Kategori";
+            if (c.Name.Length == 0) c.Name = c.Id == OtherId ? L.N("Diğer") : L.N("Kategori");
             if (c.Name.Length > 30) c.Name = c.Name[..30];
             if (c.Color is null || !ColorRx.IsMatch(c.Color)) c.Color = Palette[list.Count % Palette.Length];
             c.DailyGoalMinutes = AppSettings.Clamp(c.DailyGoalMinutes, 0, 1440);
@@ -82,7 +93,7 @@ public sealed class UsageSettings
         }
         // "Diğer" her zaman vardır ve listenin sonundadır.
         var other = list.FirstOrDefault(c => c.Id == OtherId);
-        if (other is null) other = new UsageCategory { Id = OtherId, Name = "Diğer", Color = "#8A8F98" };
+        if (other is null) other = new UsageCategory { Id = OtherId, Name = L.N("Diğer"), Color = "#8A8F98" };
         else list.Remove(other);
         if (list.Count >= 12) list.RemoveAt(list.Count - 1);
         list.Add(other);

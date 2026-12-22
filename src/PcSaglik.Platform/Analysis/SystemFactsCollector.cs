@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using System.Diagnostics;
 using System.Management;
 using System.Xml.Linq;
@@ -38,12 +40,12 @@ public sealed class SystemFactsCollector(ILogger<SystemFactsCollector> log)
                         rel.Wear, rel.Temp, rel.Hours));
                 }
             }
-            return (list, list.Count == 0 ? "Fiziksel disk bulunamadı" : null);
+            return (list, list.Count == 0 ? L.T("Fiziksel disk bulunamadı") : null);
         }
         catch (Exception ex)
         {
             log.LogWarning(ex, "Disk sağlığı okunamadı");
-            return (null, "Disk sağlığı okunamadı (Windows depolama hizmeti yanıt vermedi)");
+            return (null, L.T("Disk sağlığı okunamadı (Windows depolama hizmeti yanıt vermedi)"));
         }
     }
 
@@ -115,12 +117,12 @@ public sealed class SystemFactsCollector(ILogger<SystemFactsCollector> log)
             using (var p = Process.Start(psi)!)
             {
                 p.StandardOutput.ReadToEnd();
-                if (!p.WaitForExit(20_000)) { try { p.Kill(); } catch { } return (null, true, "Pil raporu zaman aşımına uğradı"); }
+                if (!p.WaitForExit(20_000)) { try { p.Kill(); } catch { } return (null, true, L.T("Pil raporu zaman aşımına uğradı")); }
             }
-            if (!File.Exists(file)) return (null, true, "Pil raporu oluşturulamadı");
+            if (!File.Exists(file)) return (null, true, L.T("Pil raporu oluşturulamadı"));
             var doc = XDocument.Load(file);
             var bat = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "Battery");
-            if (bat is null) return (null, true, "Pil raporunda pil bulunamadı");
+            if (bat is null) return (null, true, L.T("Pil raporunda pil bulunamadı"));
             long Val(string n) => long.TryParse(bat.Elements().FirstOrDefault(e => e.Name.LocalName == n)?.Value, out var v) ? v : 0;
             var cycles = (int)Val("CycleCount");
             return (new BatteryInfo(Val("DesignCapacity"), Val("FullChargeCapacity"), cycles > 0 ? cycles : null, charge, onAc), true, null);
@@ -128,7 +130,7 @@ public sealed class SystemFactsCollector(ILogger<SystemFactsCollector> log)
         catch (Exception ex)
         {
             log.LogWarning(ex, "Pil raporu okunamadı");
-            return (null, true, "Pil kapasitesi okunamadı");
+            return (null, true, L.T("Pil kapasitesi okunamadı"));
         }
         finally
         {
@@ -145,11 +147,11 @@ public sealed class SystemFactsCollector(ILogger<SystemFactsCollector> log)
         try
         {
             var list = new List<StartupItem>();
-            ReadRun(Registry.CurrentUser, RunPath, Registry.CurrentUser, "Run", "Kullanıcı", list);
-            ReadRun(Registry.LocalMachine, RunPath, Registry.LocalMachine, "Run", "Tüm kullanıcılar", list);
-            ReadRun(Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", Registry.LocalMachine, "Run32", "Tüm kullanıcılar (32 bit)", list);
-            ReadFolder(Environment.GetFolderPath(Environment.SpecialFolder.Startup), Registry.CurrentUser, "Başlangıç klasörü", list);
-            ReadFolder(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), Registry.LocalMachine, "Başlangıç klasörü (tüm kullanıcılar)", list);
+            ReadRun(Registry.CurrentUser, RunPath, Registry.CurrentUser, "Run", L.T("Kullanıcı"), list);
+            ReadRun(Registry.LocalMachine, RunPath, Registry.LocalMachine, "Run", L.T("Tüm kullanıcılar"), list);
+            ReadRun(Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", Registry.LocalMachine, "Run32", L.T("Tüm kullanıcılar (32 bit)"), list);
+            ReadFolder(Environment.GetFolderPath(Environment.SpecialFolder.Startup), Registry.CurrentUser, L.T("Başlangıç klasörü"), list);
+            ReadFolder(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), Registry.LocalMachine, L.T("Başlangıç klasörü (tüm kullanıcılar)"), list);
             return list.Where(i => !i.Name.Equals(AutoStart.ValueName, StringComparison.OrdinalIgnoreCase)).ToList();
         }
         catch (Exception ex)
@@ -202,7 +204,7 @@ public sealed class SystemFactsCollector(ILogger<SystemFactsCollector> log)
         try
         {
             var type = Type.GetTypeFromProgID("Microsoft.Update.Session");
-            if (type is null) return new UpdateInfo(null, null, reboot, "Windows Update bileşeni bulunamadı");
+            if (type is null) return new UpdateInfo(null, null, reboot, L.T("Windows Update bileşeni bulunamadı"));
             session = Activator.CreateInstance(type);
             dynamic s = session!;
             dynamic searcher = s.CreateUpdateSearcher();
@@ -227,7 +229,7 @@ public sealed class SystemFactsCollector(ILogger<SystemFactsCollector> log)
         catch (Exception ex)
         {
             log.LogWarning(ex, "Windows Update geçmişi okunamadı");
-            return new UpdateInfo(null, null, reboot, "Windows Update geçmişi okunamadı");
+            return new UpdateInfo(null, null, reboot, L.T("Windows Update geçmişi okunamadı"));
         }
         finally
         {
@@ -262,7 +264,7 @@ public sealed class SystemFactsCollector(ILogger<SystemFactsCollector> log)
                     {
                         try { date = ManagementDateTimeConverter.ToDateTime(d); } catch { }
                     }
-                    list.Add(new DriverInfo(o["Name"]?.ToString() ?? "Ekran kartı", o["DriverVersion"]?.ToString() ?? "", date));
+                    list.Add(new DriverInfo(o["Name"]?.ToString() ?? L.T("Ekran kartı"), o["DriverVersion"]?.ToString() ?? "", date));
                 }
             }
             return list;

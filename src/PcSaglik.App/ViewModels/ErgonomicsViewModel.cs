@@ -4,6 +4,7 @@ using PcSaglik.App.Services;
 using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Models;
 using PcSaglik.Data;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.ViewModels;
 
@@ -45,7 +46,7 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
     protected override void Refresh()
     {
         DoNotDisturb = Monitor.Latest?.Activity is { DoNotDisturb: true } a
-            ? $"Şu an rahatsız etmeme modundasın ({a.DoNotDisturbReason}). Hatırlatmalar bekletiliyor."
+            ? L.F($"Şu an rahatsız etmeme modundasın ({L.T(a.DoNotDisturbReason ?? "")}). Hatırlatmalar bekletiliyor.")
             : null;
 
         if (DateTime.Now - _statsLoaded > TimeSpan.FromSeconds(30) && _history is not null)
@@ -57,11 +58,11 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
                 int C(ReminderOutcome o) => d.TryGetValue(o, out var n) ? n : 0;
                 Stats =
                 [
-                    new("Gösterilen", C(ReminderOutcome.Shown)),
-                    new("Uygulanan", C(ReminderOutcome.Done)),
-                    new("Ertelenen", C(ReminderOutcome.Snoozed)),
-                    new("Atlanan", C(ReminderOutcome.Skipped) + C(ReminderOutcome.Ignored)),
-                    new("Tam ekran/toplantı nedeniyle bekletilen", C(ReminderOutcome.Deferred)),
+                    new(L.T("Gösterilen"), C(ReminderOutcome.Shown)),
+                    new(L.T("Uygulanan"), C(ReminderOutcome.Done)),
+                    new(L.T("Ertelenen"), C(ReminderOutcome.Snoozed)),
+                    new(L.T("Atlanan"), C(ReminderOutcome.Skipped) + C(ReminderOutcome.Ignored)),
+                    new(L.T("Tam ekran/toplantı nedeniyle bekletilen"), C(ReminderOutcome.Deferred)),
                 ];
             }
             catch { /* istatistik okunamazsa eski değer kalsın */ }
@@ -71,24 +72,24 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
     protected override void OnSecond()
     {
         var onBreak = _engine.IsOnBreak;
-        ContinuousUse = onBreak ? "Moladasın" : Format.Clock(_engine.ContinuousUse);
+        ContinuousUse = onBreak ? L.T("Moladasın") : Format.Clock(_engine.ContinuousUse);
         ScreenTimeToday = Format.Duration(Monitor.ScreenTimeToday);
         BreaksToday = Monitor.BreaksToday.ToString();
         var longest = Monitor.LongestSessionToday > _engine.ContinuousUse ? Monitor.LongestSessionToday : _engine.ContinuousUse;
         LongestSession = Format.Duration(longest);
 
         var e = _settings.Current.Ergonomics;
-        string When(ReminderKind k) => !e.Enabled ? "Kapalı" : _engine.TimeUntil(k) is { } t
-            ? onBreak ? "Moladan sonra" : $"{Math.Max(1, (int)Math.Ceiling(t.TotalMinutes))} dk sonra"
-            : "Kapalı";
+        string When(ReminderKind k) => !e.Enabled ? L.T("Kapalı") : _engine.TimeUntil(k) is { } t
+            ? onBreak ? L.T("Moladan sonra") : L.F($"{Math.Max(1, (int)Math.Ceiling(t.TotalMinutes))} dk sonra")
+            : L.T("Kapalı");
         Upcoming =
         [
-            new("Göz molası (20-20-20)", When(ReminderKind.Eye), e.EyeEnabled),
-            new("Duruş kontrolü", When(ReminderKind.Posture), e.PostureEnabled),
-            new("Mola", When(ReminderKind.Break), e.BreakEnabled),
-            new("Su içme", When(ReminderKind.Water), e.WaterEnabled),
-            new("Uzun kullanım uyarıları", e.LongUseEnabled ? string.Join(" / ", e.LongUseTiersHours.Select(h => $"{h:0.#} sa")) : "Kapalı", e.LongUseEnabled),
-            new("Gece uyarısı", e.NightEnabled ? $"{e.NightStart:HH\\:mm} – {e.NightEnd:HH\\:mm}" : "Kapalı", e.NightEnabled),
+            new(L.T("Göz molası (20-20-20)"), When(ReminderKind.Eye), e.EyeEnabled),
+            new(L.T("Duruş kontrolü"), When(ReminderKind.Posture), e.PostureEnabled),
+            new(L.T("Mola"), When(ReminderKind.Break), e.BreakEnabled),
+            new(L.T("Su içme"), When(ReminderKind.Water), e.WaterEnabled),
+            new(L.T("Uzun kullanım uyarıları"), e.LongUseEnabled ? string.Join(" / ", e.LongUseTiersHours.Select(h => L.F($"{h:0.#} sa"))) : L.T("Kapalı"), e.LongUseEnabled),
+            new(L.T("Gece uyarısı"), e.NightEnabled ? $"{e.NightStart:HH\\:mm} – {e.NightEnd:HH\\:mm}" : L.T("Kapalı"), e.NightEnabled),
         ];
     }
 

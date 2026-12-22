@@ -10,10 +10,12 @@ using PcSaglik.Data;
 using PcSaglik.Platform.SystemIntegration;
 using WpfUiMessageBox = Wpf.Ui.Controls.MessageBox;
 using WpfUiMessageBoxResult = Wpf.Ui.Controls.MessageBoxResult;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.ViewModels;
 
 public sealed record ThemeOption(AppTheme Value, string Name);
+public sealed record LanguageOption(string Code, string Name);
 public sealed record PowerActionOption(PowerAction Value, string Name, bool Available, string? Note);
 
 /// <summary>"Son olaylar" listesindeki bir satır.</summary>
@@ -40,7 +42,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         PowerActions = Enum.GetValues<PowerAction>().Select(a =>
         {
             var (ok, note) = autoShutdown.Power.Availability(a);
-            return new PowerActionOption(a, ok ? PowerText.ActionName(a) : PowerText.ActionName(a) + " (kullanılamıyor)", ok, note);
+            return new PowerActionOption(a, ok ? PowerText.ActionName(a) : PowerText.ActionName(a) + L.T(" (kullanılamıyor)"), ok, note);
         }).ToList();
         Load(settings.Current);
         UpdateAdvancedStatus();
@@ -55,7 +57,11 @@ public sealed partial class SettingsViewModel : PageViewModel
     public override void Dispose() => _statusTimer.Stop();
 
     public IReadOnlyList<ThemeOption> Themes { get; } =
-        [new(AppTheme.System, "Sistem ayarını kullan"), new(AppTheme.Light, "Açık"), new(AppTheme.Dark, "Koyu")];
+        [new(AppTheme.System, L.T("Sistem ayarını kullan")), new(AppTheme.Light, L.T("Açık")), new(AppTheme.Dark, L.T("Koyu"))];
+
+    /// <summary>Diller kendi adlarıyla listelenir; böylece yanlış dil seçilse bile geri dönülebilir.</summary>
+    public IReadOnlyList<LanguageOption> LanguageOptions { get; } =
+        [new(L.Auto, L.T("Windows dilini kullan")), .. L.Languages.Select(l => new LanguageOption(l.Code, l.NativeName))];
 
     /// <summary>Gece saatleri için yarım saatlik seçenekler.</summary>
     public IReadOnlyList<string> TimeOptions { get; } =
@@ -65,7 +71,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>Microsoft Store sürümünde gelişmiş sensörler (yönetici görevi) kullanılamaz.</summary>
     public bool AdvancedAvailable => !Packaging.IsPackaged;
 
-    private const string DefaultStartupCaption = "Oturum açıldığında sistem tepsisinde sessizce başlar";
+    private static string DefaultStartupCaption => L.T("Oturum açıldığında sistem tepsisinde sessizce başlar");
     [ObservableProperty] public partial string StartupCaption { get; set; } = DefaultStartupCaption;
 
     private async Task RefreshStartupCaptionAsync()
@@ -76,6 +82,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     public string DataFolder => AppPaths.DataDir;
 
     [ObservableProperty] public partial ThemeOption SelectedTheme { get; set; } = null!;
+    [ObservableProperty] public partial LanguageOption SelectedLanguage { get; set; } = null!;
     [ObservableProperty] public partial bool StartWithWindows { get; set; }
 
     [ObservableProperty] public partial bool AdvancedEnabled { get; set; }
@@ -147,14 +154,16 @@ public sealed partial class SettingsViewModel : PageViewModel
     [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<NumberSetting> ThresholdRows { get; set; } = [];
     [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<NumberSetting> MaintenanceRows { get; set; } = [];
     [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<NumberSetting> MonitoringRows { get; set; } = [];
+    [ObservableProperty] public partial System.Collections.ObjectModel.ObservableCollection<NumberSetting> JobRows { get; set; } = [];
+    [ObservableProperty] public partial bool JwMorningSummary { get; set; }
 
     [RelayCommand]
     private void AddCategory()
     {
-        if (Categories.Count >= 12) { StatusMessage = "En fazla 12 kategori tanımlanabilir."; return; }
+        if (Categories.Count >= 12) { StatusMessage = L.T("En fazla 12 kategori tanımlanabilir."); return; }
         var used = Categories.Select(c => c.Color.Hex).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var color = UsageSettings.Palette.FirstOrDefault(h => !used.Contains(h)) ?? UsageSettings.Palette[0];
-        var cat = new UsageCategory { Id = "c" + Guid.NewGuid().ToString("N")[..8], Name = "Yeni kategori", Color = color };
+        var cat = new UsageCategory { Id = "c" + Guid.NewGuid().ToString("N")[..8], Name = L.T("Yeni kategori"), Color = color };
         // "Diğer" her zaman sonda kalır.
         Categories.Insert(Math.Max(0, Categories.Count - 1), new CategoryEditViewModel(cat, RemoveCategory));
     }
@@ -163,7 +172,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         if (!c.CanRemove) return;
         Categories.Remove(c);
-        StatusMessage = $"'{c.Name}' kaldırılacak; bu kategorideki uygulamalar 'Diğer'e geçer. Uygulamak için Kaydet'e basın.";
+        StatusMessage = L.F($"'{c.Name}' kaldırılacak; bu kategorideki uygulamalar 'Diğer'e geçer. Uygulamak için Kaydet'e basın.");
     }
 
     [RelayCommand]
@@ -171,21 +180,22 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         var confirm = await new WpfUiMessageBox
         {
-            Title = "Uygulama kullanım geçmişi silinsin mi?",
-            Content = "Hangi uygulamada ne kadar zaman geçirdiğine dair tüm kayıtlar kalıcı olarak silinir. Ekran süresi toplamları, " +
-                      "molalar, ölçümler ve ayarların (kategori eşleştirmeleri dahil) korunur. Bu işlem geri alınamaz.",
-            PrimaryButtonText = "Kalıcı olarak sil",
-            CloseButtonText = "Vazgeç",
+            Title = L.T("Uygulama kullanım geçmişi silinsin mi?"),
+            Content = L.T("Hangi uygulamada ne kadar zaman geçirdiğine dair tüm kayıtlar kalıcı olarak silinir. Ekran süresi toplamları, " +
+                      "molalar, ölçümler ve ayarların (kategori eşleştirmeleri dahil) korunur. Bu işlem geri alınamaz."),
+            PrimaryButtonText = L.T("Kalıcı olarak sil"),
+            CloseButtonText = L.T("Vazgeç"),
             MaxWidth = 560,
         }.ShowDialogAsync();
         if (confirm != WpfUiMessageBoxResult.Primary) return;
         _usage.DeleteHistory();
-        StatusMessage = "Uygulama kullanım geçmişi silindi.";
+        StatusMessage = L.T("Uygulama kullanım geçmişi silindi.");
     }
 
     private void Load(AppSettings s)
     {
         SelectedTheme = Themes.First(t => t.Value == s.General.Theme);
+        SelectedLanguage = LanguageOptions.FirstOrDefault(l => l.Code == s.General.Language) ?? LanguageOptions[0];
         StartWithWindows = s.General.StartWithWindows;
         AdvancedEnabled = s.General.AdvancedSensors;
         var e = s.Ergonomics;
@@ -237,15 +247,17 @@ public sealed partial class SettingsViewModel : PageViewModel
         ThresholdRows = SettingRowFactory.Thresholds(s.Thresholds);
         MaintenanceRows = SettingRowFactory.Maintenance(s.Maintenance);
         MonitoringRows = SettingRowFactory.Monitoring(s.Monitoring);
+        JobRows = SettingRowFactory.JobWatch(s.JobWatch);
+        JwMorningSummary = s.JobWatch.MorningSummary;
     }
 
     private void RefreshAutoShutdownLive()
     {
         var st = _autoShutdown.Status;
-        AsLiveStatus = _settings.Current.AutoShutdown.Enabled ? st.Text : "Kapalı";
+        AsLiveStatus = _settings.Current.AutoShutdown.Enabled ? st.Text : L.T("Kapalı");
         AsLiveBlockers = st.Blockers.Count > 1 ? st.Blockers : [];
         var rows = _autoShutdown.RecentEvents(12).Select(ev => new PowerEventRow(
-            ev.At.ToString(ev.At.Date == DateTime.Today ? "HH:mm:ss" : "dd.MM HH:mm"),
+            ev.At.ToString(ev.At.Date == DateTime.Today ? "HH:mm:ss" : L.T("dd.MM HH:mm")),
             PowerText.EventName(ev.Kind) + (ev.Action is { } act ? $" • {PowerText.ActionName(act)}" : ""),
             ev.Reason ?? "",
             ev.TestMode,
@@ -265,8 +277,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     private void TestAutoShutdown()
     {
         StatusMessage = _autoShutdown.StartTest()
-            ? "Deneme başladı: uyarı penceresi açıldı. Hiçbir şey gerçekten kapatılmayacak."
-            : "Zaten bir geri sayım sürüyor.";
+            ? L.T("Deneme başladı: uyarı penceresi açıldı. Hiçbir şey gerçekten kapatılmayacak.")
+            : L.T("Zaten bir geri sayım sürüyor.");
         RefreshAutoShutdownLive();
     }
 
@@ -276,7 +288,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         var cur = _settings.Current.AutoShutdown;
         if (AsEnabled && !SelectedAction.Available)
         {
-            StatusMessage = $"Kaydedilmedi: {SelectedAction.Note}";
+            StatusMessage = L.F($"Kaydedilmedi: {SelectedAction.Note}");
             return;
         }
         // Test modundan gerçek moda geçiş açık onay ister.
@@ -285,18 +297,18 @@ public sealed partial class SettingsViewModel : PageViewModel
         {
             var confirm = await new WpfUiMessageBox
             {
-                Title = "Otomatik kapatma gerçek modda",
-                Content = $"Test modu kapatılıyor. Koşullar sağlandığında ({(int)AsIdle} dk boşta, sistem sakin, engel yok) " +
+                Title = L.T("Otomatik kapatma gerçek modda"),
+                Content = L.F($"Test modu kapatılıyor. Koşullar sağlandığında ({(int)AsIdle} dk boşta, sistem sakin, engel yok) " +
                           $"{(int)AsCountdown} sn'lik uyarıdan sonra bilgisayara gerçekten '{PowerText.ActionName(SelectedAction.Value)}' uygulanacak.\n\n" +
-                          "İşlem asla zorlanmaz; uyarı penceresinden iptal edebilir veya erteleyebilirsiniz. Devam edilsin mi?",
-                PrimaryButtonText = "Evet, gerçek modda çalışsın",
-                CloseButtonText = "Vazgeç",
+                          $"İşlem asla zorlanmaz; uyarı penceresinden iptal edebilir veya erteleyebilirsiniz. Devam edilsin mi?"),
+                PrimaryButtonText = L.T("Evet, gerçek modda çalışsın"),
+                CloseButtonText = L.T("Vazgeç"),
                 MaxWidth = 560,
             }.ShowDialogAsync();
             if (confirm != WpfUiMessageBoxResult.Primary)
             {
                 AsTestMode = true;
-                StatusMessage = "Kaydedilmedi: test modu açık bırakıldı.";
+                StatusMessage = L.T("Kaydedilmedi: test modu açık bırakıldı.");
                 return;
             }
         }
@@ -308,6 +320,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _settings.Update(s =>
         {
             s.General.Theme = SelectedTheme.Value;
+            s.General.Language = SelectedLanguage.Code;
             s.General.StartWithWindows = StartWithWindows;
             var e = s.Ergonomics;
             e.Enabled = ErgoEnabled;
@@ -358,9 +371,11 @@ public sealed partial class SettingsViewModel : PageViewModel
             SettingRowFactory.Apply(ThresholdRows, s.Thresholds);
             SettingRowFactory.Apply(MaintenanceRows, s.Maintenance);
             SettingRowFactory.Apply(MonitoringRows, s.Monitoring);
+            SettingRowFactory.Apply(JobRows, s.JobWatch);
+            s.JobWatch.MorningSummary = JwMorningSummary;
         });
         Load(_settings.Current); // normalleştirilmiş değerleri göster
-        StatusMessage = $"Ayarlar kaydedildi ({DateTime.Now:HH:mm:ss}).";
+        StatusMessage = L.F($"Ayarlar kaydedildi ({DateTime.Now:HH:mm:ss}).");
     }
 
     [RelayCommand]
@@ -374,7 +389,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         defaults.Usage.AppCategories = new(_settings.Current.Usage.AppCategories);
         Load(defaults);
         AdvancedEnabled = _settings.Current.General.AdvancedSensors;
-        StatusMessage = "Varsayılan değerler yüklendi. Uygulamak için Kaydet'e basın.";
+        StatusMessage = L.T("Varsayılan değerler yüklendi. Uygulamak için Kaydet'e basın.");
     }
 
     [RelayCommand]
@@ -389,10 +404,10 @@ public sealed partial class SettingsViewModel : PageViewModel
             {
                 var confirm = await new WpfUiMessageBox
                 {
-                    Title = "Gelişmiş sensörler",
+                    Title = L.T("Gelişmiş sensörler"),
                     Content = AdvancedSensorsService.Explanation,
-                    PrimaryButtonText = "Devam et (yönetici onayı istenecek)",
-                    CloseButtonText = "Vazgeç",
+                    PrimaryButtonText = L.T("Devam et (yönetici onayı istenecek)"),
+                    CloseButtonText = L.T("Vazgeç"),
                     MaxWidth = 560,
                 }.ShowDialogAsync();
                 if (confirm != WpfUiMessageBoxResult.Primary) return;
@@ -403,10 +418,10 @@ public sealed partial class SettingsViewModel : PageViewModel
                 {
                     var restart = await new WpfUiMessageBox
                     {
-                        Title = "Yeniden başlatma",
-                        Content = "Sensörlerin okunabilmesi için uygulamanın yönetici olarak yeniden başlaması gerekiyor. Şimdi yeniden başlatılsın mı?",
-                        PrimaryButtonText = "Şimdi yeniden başlat",
-                        CloseButtonText = "Sonra",
+                        Title = L.T("Yeniden başlatma"),
+                        Content = L.T("Sensörlerin okunabilmesi için uygulamanın yönetici olarak yeniden başlaması gerekiyor. Şimdi yeniden başlatılsın mı?"),
+                        PrimaryButtonText = L.T("Şimdi yeniden başlat"),
+                        CloseButtonText = L.T("Sonra"),
                     }.ShowDialogAsync();
                     if (restart == WpfUiMessageBoxResult.Primary) App.RestartElevated();
                 }
@@ -429,19 +444,19 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         if (!AdvancedAvailable)
         {
-            AdvancedStatus = "Microsoft Store sürümünde kullanılamaz: Store uygulamaları oturum açılışında yönetici olarak " +
-                             "başlatılamaz. Bu özellik için projenin GitHub sayfasındaki kurulum sürümünü kullanabilirsiniz.";
+            AdvancedStatus = L.T("Microsoft Store sürümünde kullanılamaz: Store uygulamaları oturum açılışında yönetici olarak " +
+                             "başlatılamaz. Bu özellik için projenin GitHub sayfasındaki kurulum sürümünü kullanabilirsiniz.");
             return;
         }
         var elevated = Elevation.IsElevated;
         var pawn = _advanced.IsPawnIoInstalled;
         AdvancedStatus = (AdvancedEnabled, elevated, pawn) switch
         {
-            (true, true, true) => "Etkin: uygulama yönetici olarak çalışıyor, PawnIO sürücüsü kurulu.",
-            (true, true, false) => "Yönetici modu etkin, ancak CPU sıcaklığı için PawnIO sürücüsü kurulu değil. README'deki 'Gelişmiş sensörler' bölümüne bakın.",
-            (true, false, _) => "Açık, ancak bu oturumda uygulama yönetici olarak çalışmıyor. Uygulamayı yeniden başlatın.",
-            (false, true, _) => "Kapalı. (Uygulama şu an yönetici olarak çalışıyor; bir sonraki açılışta normal izinle başlayacak.)",
-            _ => "Kapalı: uygulama yönetici izni olmadan çalışıyor.",
+            (true, true, true) => L.T("Etkin: uygulama yönetici olarak çalışıyor, PawnIO sürücüsü kurulu."),
+            (true, true, false) => L.T("Yönetici modu etkin, ancak CPU sıcaklığı için PawnIO sürücüsü kurulu değil. README'deki 'Gelişmiş sensörler' bölümüne bakın."),
+            (true, false, _) => L.T("Açık, ancak bu oturumda uygulama yönetici olarak çalışmıyor. Uygulamayı yeniden başlatın."),
+            (false, true, _) => L.T("Kapalı. (Uygulama şu an yönetici olarak çalışıyor; bir sonraki açılışta normal izinle başlayacak.)"),
+            _ => L.T("Kapalı: uygulama yönetici izni olmadan çalışıyor."),
         };
     }
 

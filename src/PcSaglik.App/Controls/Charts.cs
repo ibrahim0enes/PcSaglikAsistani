@@ -4,6 +4,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.Controls;
 
@@ -46,11 +47,12 @@ public abstract class ChartBase : FrameworkElement
     public object? AnimationKey { get => GetValue(AnimationKeyProperty); set => SetValue(AnimationKeyProperty, value); }
     public double Progress { get => (double)GetValue(ProgressProperty); set => SetValue(ProgressProperty, value); }
 
-    protected static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    protected static CultureInfo Tr => L.Culture;
     protected Point? Mouse;
 
     protected ChartBase()
     {
+        FlowDirection = FlowDirection.LeftToRight; // sağdan sola dillerde çizim ve yazı aynalanmasın
         Loaded += (_, _) => Animate();
         MouseMove += (_, e) => { Mouse = e.GetPosition(this); InvalidateVisual(); };
         MouseLeave += (_, _) => { Mouse = null; InvalidateVisual(); };
@@ -68,7 +70,7 @@ public abstract class ChartBase : FrameworkElement
     }
 
     protected FormattedText Text(string s, double size, Brush brush, FontWeight? weight = null) =>
-        new(s, Tr, FlowDirection.LeftToRight,
+        new(s, L.TextCulture, FlowDirection.LeftToRight,
             new Typeface(TextElement.GetFontFamily(this), FontStyles.Normal, weight ?? FontWeights.Normal, FontStretches.Normal),
             size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
@@ -240,7 +242,7 @@ public sealed class StackedBarChart : ChartBase
     public Brush AccentBrush { get => (Brush)GetValue(AccentBrushProperty); set => SetValue(AccentBrushProperty, value); }
 
     private static string AxisLabel(double seconds, double max) =>
-        max >= 2 * 3600 ? $"{seconds / 3600:0.#} sa".Replace('.', ',') : $"{seconds / 60:0} dk";
+        max >= 2 * 3600 ? L.F($"{seconds / 3600:0.#} sa") : L.F($"{seconds / 60:0} dk");
 
     /// <summary>Okunur eksen adımı (sn).</summary>
     private static double NiceStep(double max)
@@ -311,7 +313,7 @@ public sealed class StackedBarChart : ChartBase
         if (hover is { } hv && Mouse is { } mp)
         {
             var lines = new List<(string, Color?)> { (bars[hv].Tooltip, null) };
-            if (bars[hv].Values.Sum() <= 0) lines.Add(("Kullanım yok", null));
+            if (bars[hv].Values.Sum() <= 0) lines.Add((L.T("Kullanım yok"), null));
             DrawTooltip(dc, mp, lines);
         }
     }
@@ -474,9 +476,9 @@ public sealed class LineChart : ChartBase
                     any = true;
                     dc.DrawEllipse(Solid(s.Color), new Pen(TooltipBackground, 1.5), new Point(x, Y(v)), 3.5, 3.5);
                 }
-                lines.Add(($"{s.Name}: {(double.IsNaN(v) ? "veri yok" : v.ToString("0", Tr) + s.Unit)}", s.Color));
+                lines.Add(($"{s.Name}: {(double.IsNaN(v) ? L.T("veri yok") : v.ToString("0", Tr) + s.Unit)}", s.Color));
             }
-            if (!any) lines.Add(("Bu aralıkta ölçüm yok (bilgisayar kapalı veya uykuda)", null));
+            if (!any) lines.Add((L.T("Bu aralıkta ölçüm yok (bilgisayar kapalı veya uykuda)"), null));
             DrawTooltip(dc, m, lines);
         }
     }

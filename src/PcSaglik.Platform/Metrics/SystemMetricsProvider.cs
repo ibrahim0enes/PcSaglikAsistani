@@ -28,6 +28,58 @@ public sealed class SystemMetricsProvider : ISystemMetricsProvider
     /// <summary>Son örnekte işlem başına GPU 3D kullanımı (%). "Neden?" açıklamaları için; ek maliyeti yoktur.</summary>
     public IReadOnlyDictionary<int, double> GpuByPid => _gpuByPid;
 
+    private readonly object _detailGate = new();
+    private PdhQuery? _gpuDetail;
+    private volatile IReadOnlyDictionary<int, double> _gpuAllByPid = new Dictionary<int, double>();
+
+    /// <summary>
+    /// İşlem başına tüm GPU motorlarının (3D, hesaplama/CUDA, video…) en yüksek kullanımı (%). Yapay zeka ve render işleri
+    /// çoğunlukla 3D değil hesaplama motorunu kullanır. Yalnızca <see cref="DetailedGpu"/> açıkken (bir iş izlenirken) ölçülür.
+    /// </summary>
+    public IReadOnlyDictionary<int, double> GpuAllEnginesByPid => _gpuAllByPid;
+
+    /// <summary>Ayrıntılı GPU ölçümü (tüm motor örnekleri; görece pahalı olduğu için yalnızca gerektiğinde).</summary>
+    public bool DetailedGpu
+    {
+        get { lock (_detailGate) return _gpuDetail is not null; }
+        set
+        {
+            lock (_detailGate)
+            {
+                if (value && _gpuDetail is null)
+                {
+                    var q = new PdhQuery();
+                    if (q.TryAdd("all", @"\GPU Engine(*)\Utilization Percentage")) { q.Collect(); _gpuDetail = q; }
+                    else q.Dispose();
+                }
+                else if (!value && _gpuDetail is not null)
+                {
+                    _gpuDetail.Dispose();
+                    _gpuDetail = null;
+                    _gpuAllByPid = new Dictionary<int, double>();
+                }
+            }
+        }
+    }
+
+    private void SampleDetailedGpu()
+    {
+        lock (_detailGate)
+        {
+            if (_gpuDetail is null) return;
+            _gpuDetail.Collect();
+            var items = _gpuDetail.GetArray("all");
+            if (items is null) return;
+            var byPid = new Dictionary<int, double>();
+            foreach (var (name, value) in items)
+            {
+                if (value <= 0 || PidOf(name) is not { } pid) continue;
+                byPid[pid] = Math.Max(byPid.GetValueOrDefault(pid), Math.Min(100, value));
+            }
+            _gpuAllByPid = byPid;
+        }
+    }
+
     public SystemMetricsProvider(ILogger<SystemMetricsProvider> log)
     {
         _log = log;
@@ -70,6 +122,8 @@ public sealed class SystemMetricsProvider : ISystemMetricsProvider
                 _gpuByPid = byPid;
             }
         });
+
+        Try("gpuDetail", SampleDetailedGpu);
 
         double? cpu = null;
         Try("cpu", () => cpu = ReadCpu());
@@ -183,5 +237,9 @@ public sealed class SystemMetricsProvider : ISystemMetricsProvider
         }
     }
 
-    public void Dispose() => _pdh.Dispose();
+    public void Dispose()
+    {
+        DetailedGpu = false;
+        _pdh.Dispose();
+    }
 }

@@ -44,7 +44,7 @@ public sealed record SensorReadings
 /// <summary>Kullanıcı etkinliği örneği.</summary>
 /// <param name="InputIdle">Son fare/klavye girdisinden bu yana geçen süre.</param>
 /// <param name="DoNotDisturb">Tam ekran, oyun, sunum veya toplantı: hatırlatmalar ertelenir.</param>
-/// <param name="DoNotDisturbReason">Rahatsız etmeme nedeni (Türkçe).</param>
+/// <param name="DoNotDisturbReason">Rahatsız etmeme nedeni: Türkçe anahtar; gösterirken <c>L.T</c> ile çevrilir.</param>
 /// <param name="PassiveScreenUse">Girdi olmasa bile ekran kullanılıyor (ör. tam ekran video). Mola sayılmaz.</param>
 public sealed record ActivitySample(
     TimeSpan InputIdle,

@@ -57,13 +57,12 @@ function Write-Yaml([string]$name, [string]$type, [string]$body) {
 Write-Yaml "$id.yaml" 'version' @"
 PackageIdentifier: $id
 PackageVersion: $Version
-DefaultLocale: tr-TR
+DefaultLocale: en-US
 "@
 
 Write-Yaml "$id.installer.yaml" 'installer' @"
 PackageIdentifier: $id
 PackageVersion: $Version
-InstallerLocale: tr-TR
 MinimumOSVersion: 10.0.19041.0
 InstallerType: inno
 Scope: user
@@ -80,7 +79,7 @@ Installers:
   InstallerSha256: $sha
 "@
 
-Write-Yaml "$id.locale.tr-TR.yaml" 'defaultLocale' @"
+Write-Yaml "$id.locale.tr-TR.yaml" 'locale' @"
 PackageIdentifier: $id
 PackageVersion: $Version
 PackageLocale: tr-TR
@@ -96,8 +95,8 @@ ShortDescription: Sistem sağlığını izleyen, mola hatırlatan ve kullanım r
 Description: |-
   PC Sağlık Asistanı bilgisayarınızın sağlığını (CPU, bellek, disk, GPU, sıcaklık) izler, göz/duruş/hareket molaları hatırlatır,
   uygulama kullanım raporları ve günlük sınırlar sunar, bakım önerileri verir ve gerçekten boşta kalan bilgisayarı uyarıyla
-  güvenli biçimde uyutur veya kapatır. Tüm veriler bilgisayarda kalır; internete hiçbir veri gönderilmez.
-Moniker: pcsaglikasistani
+  güvenli biçimde uyutur veya kapatır. "İş bitince uyut" yapay zeka, render veya indirme işini izler ve iş bitince bilgisayarı uyutur.
+  Arayüz 11 dildedir. Tüm veriler bilgisayarda kalır; internete hiçbir veri gönderilmez.
 Tags:
 - saglik
 - ergonomi
@@ -105,27 +104,28 @@ Tags:
 - sistem-izleme
 - kullanim-raporu
 - otomatik-kapatma
-- turkce
-ReleaseNotesUrl: $gh/releases/tag/v$Version
 "@
 
-Write-Yaml "$id.locale.en-US.yaml" 'locale' @"
+Write-Yaml "$id.locale.en-US.yaml" 'defaultLocale' @"
 PackageIdentifier: $id
 PackageVersion: $Version
 PackageLocale: en-US
 Publisher: $Publisher
 PublisherUrl: https://github.com/$Owner
 PublisherSupportUrl: $gh/issues
-PrivacyUrl: $pages/gizlilik.html
+PrivacyUrl: $pages/privacy.html
 PackageName: PC Sağlık Asistanı (PC Health Assistant)
-PackageUrl: $pages/
+PackageUrl: $pages/en.html
 License: MIT
 LicenseUrl: $gh/blob/main/LICENSE
-ShortDescription: Turkish-language tray app that monitors system health, reminds you to take breaks and reports app usage.
+ShortDescription: Tray app that monitors system health, reminds you to take breaks and puts the PC to sleep when your job is done.
 Description: |-
-  PC Health Assistant (Turkish UI) monitors CPU, memory, disk, GPU and temperatures, reminds you to rest your eyes, fix your posture
-  and move, shows per-app usage reports with daily limits, gives maintenance tips and safely puts an idle PC to sleep after a warning.
-  All data stays on your computer; nothing is sent to the internet.
+  PC Health Assistant monitors CPU, memory, disk, GPU and temperatures, reminds you to rest your eyes, fix your posture and move,
+  shows per-app usage reports with daily limits, gives maintenance tips and safely puts an idle PC to sleep after a warning.
+  "Sleep when done" watches an AI, render or download job and puts the computer to sleep when it finishes.
+  The interface is available in English, Turkish, Chinese (Simplified), Hindi, Spanish, Arabic, French, Portuguese (Brazil), Russian,
+  German and Japanese. All data stays on your computer; nothing is sent to the internet.
+Moniker: pcsaglikasistani
 Tags:
 - health
 - ergonomics
@@ -133,7 +133,8 @@ Tags:
 - system-monitor
 - screen-time
 - auto-shutdown
-- turkish
+- sleep-when-done
+ReleaseNotesUrl: $gh/releases/tag/v$Version
 "@
 
 Write-Host "winget tanımları hazır: $out" -ForegroundColor Green

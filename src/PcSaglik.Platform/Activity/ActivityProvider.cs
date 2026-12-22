@@ -3,6 +3,7 @@ using Microsoft.Win32;
 using PcSaglik.Core.Abstractions;
 using PcSaglik.Core.Models;
 using static PcSaglik.Platform.Native.NativeMethods;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.Platform.Activity;
 
@@ -31,13 +32,13 @@ public sealed class ActivityProvider(ILogger<ActivityProvider> log) : IActivityP
             {
                 reason = state switch
                 {
-                    QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN => "Tam ekran oyun",
-                    QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE => "Sunum modu",
-                    QUERY_USER_NOTIFICATION_STATE.QUNS_BUSY => "Tam ekran uygulama",
+                    QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN => L.N("Tam ekran oyun"),
+                    QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE => L.N("Sunum modu"),
+                    QUERY_USER_NOTIFICATION_STATE.QUNS_BUSY => L.N("Tam ekran uygulama"),
                     _ => null,
                 };
             }
-            if (reason is null && IsForegroundFullscreen()) reason = "Tam ekran uygulama";
+            if (reason is null && IsForegroundFullscreen()) reason = L.N("Tam ekran uygulama");
             passive = reason is not null;
         }
         catch (Exception ex)
@@ -45,7 +46,7 @@ public sealed class ActivityProvider(ILogger<ActivityProvider> log) : IActivityP
             log.LogDebug(ex, "Tam ekran durumu okunamadı");
         }
 
-        if (reason is null && IsMicrophoneInUse()) reason = "Toplantı / arama (mikrofon kullanımda)";
+        if (reason is null && IsMicrophoneInUse()) reason = L.N("Toplantı / arama (mikrofon kullanımda)");
 
         return new ActivitySample(idle, reason is not null, reason, passive);
     }

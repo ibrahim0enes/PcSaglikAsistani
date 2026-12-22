@@ -3,4 +3,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Çeviriler: Türkçe metin → çeviri. Yalnızca seçili dil çalışırken okunur. -->
+    <EmbeddedResource Include="Localization\Strings\*.json" LogicalName="PcSaglik.Strings.%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
 </Project>

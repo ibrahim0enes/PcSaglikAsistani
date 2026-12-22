@@ -7,9 +7,19 @@ public static class AppPaths
     /// Kurulum/taşınabilir sürümde %LOCALAPPDATA%\PcSaglikAsistani; Microsoft Store sürümünde paketin kendi klasörü
     /// (Windows, uygulama kaldırılınca bu klasörü siler).
     /// </summary>
-    public static readonly string DataDir = Packaging.IsPackaged
+    public static readonly string DataDir = DevDataDir ?? (Packaging.IsPackaged
         ? Packaging.PackageDataDir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcSaglikAsistani");
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PcSaglikAsistani"));
+
+    /// <summary>
+    /// Yalnızca DEBUG: test araçları, kurulu uygulamanın verisine dokunmamak için PCSAGLIK_DATA_DIR ile ayrı klasör verir.
+    /// </summary>
+    private static string? DevDataDir =>
+#if DEBUG
+        Environment.GetEnvironmentVariable("PCSAGLIK_DATA_DIR") is { Length: > 0 } dir ? Path.GetFullPath(dir) : null;
+#else
+        null;
+#endif
 
     public static string LogsDir => Path.Combine(DataDir, "logs");
     public static string DatabasePath => Path.Combine(DataDir, "data.db");

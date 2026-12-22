@@ -1,0 +1,108 @@
+<ui:FluentWindow x:Class="PcSaglik.App.Views.JobWatchWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:PcSaglik.App.Localization"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:vm="clr-namespace:PcSaglik.App.ViewModels"
+                 Title="{l:T 'İş bitince uyut'}" Width="680" Height="780" MinWidth="560" MinHeight="560"
+                 WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica" WindowCornerPreference="Round">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ui:TitleBar Grid.Row="0" Title="{l:T 'İş bitince uyut'}" ShowMaximize="False" ShowMinimize="False" />
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,8,24,12">
+                <TextBlock Text="{l:T 'Bir iş seç; bittiğinde bilgisayar boşuna açık kalmasın.'}" Style="{StaticResource PageTitle}" FontSize="20" TextWrapping="Wrap" />
+                <TextBlock Text="{l:T 'Yapay zeka ajanı, render, indirme veya uzun bir betik: iş sürerken bilgisayar uyumaz, iş bitince uyarı verip uyur.'}"
+                           Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                <TextBlock Text="{l:T 'Neyi izleyeyim?'}" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <RadioButton GroupName="mode" Content="{l:T 'Bir uygulama (ve başlattığı tüm alt işlemler)'}" IsChecked="{Binding ModeProcess}" />
+                        <RadioButton GroupName="mode" Content="{l:T 'Bir klasör (çıktı dosyalarının yazıldığı yer)'}" IsChecked="{Binding ModeFolder}" Margin="0,6,0,0" />
+                        <RadioButton GroupName="mode" Content="{l:T 'Tüm sistem sakinleşince (indirmeler, kopyalama)'}" IsChecked="{Binding ModeSystem}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Uygulama seçimi -->
+                <StackPanel Visibility="{Binding ModeProcess, Converter={StaticResource BoolToVis}}">
+                    <DockPanel Margin="0,12,0,6">
+                        <ui:Button DockPanel.Dock="Right" Content="{l:T 'Yenile'}" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding RefreshCommand}" />
+                        <TextBlock Text="{l:T 'Şu an çalışan işler'}" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="{l:T 'Ölçülüyor…'}" Style="{StaticResource Caption}" Margin="0,4"
+                               Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{l:T 'Şu an iş yapan bir uygulama görünmüyor. İşi başlattıktan sonra Yenile\'ye basın.'}"
+                               Style="{StaticResource Caption}" Margin="0,4" TextWrapping="Wrap"
+                               Visibility="{Binding HasNoCandidates, Converter={StaticResource BoolToVis}}" />
+                    <ListBox ItemsSource="{Binding Candidates}" SelectedItem="{Binding Selected}" MaxHeight="300" ItemContainerStyle="{StaticResource NavItem}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:JobCandidate}">
+                                <StackPanel Margin="2,4">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" CornerRadius="4" Padding="6,1" Background="#332E9E8F"
+                                                Visibility="{Binding IsAi, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="{l:T 'YAPAY ZEKA'}" FontSize="10" FontWeight="SemiBold" Foreground="#2E9E8F" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Activity}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="{l:T 'Ne zaman bitmiş sayılsın?'}" Style="{StaticResource SectionTitle}" />
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <RadioButton GroupName="finish" Content="{l:T 'Sessizleşince (önerilen: yapay zeka, render, betik)'}" IsChecked="{Binding FinishOnExit, Converter={StaticResource InvertBool}}" />
+                            <RadioButton GroupName="finish" Content="{l:T 'Kapandığında (iş bitince kendiliğinden kapanan programlar)'}" IsChecked="{Binding FinishOnExit}" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Klasör seçimi -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,12,0,0" Visibility="{Binding ModeFolder, Converter={StaticResource BoolToVis}}">
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="{l:T 'Seç…'}" Command="{Binding BrowseFolderCommand}" Margin="8,0,0,0" />
+                        <ui:TextBox Text="{Binding FolderPath, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{l:T 'ör. C:\\Render\\Cikti'}" />
+                    </DockPanel>
+                </Border>
+
+                <TextBlock Text="{l:T 'Bitince'}" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <ComboBox ItemsSource="{Binding Actions}" SelectedItem="{Binding SelectedAction}" DisplayMemberPath="Name" MinWidth="260" HorizontalAlignment="Left" />
+                        <CheckBox IsChecked="{Binding Simulated}" Margin="0,10,0,0">
+                            <TextBlock Text="{l:T 'Deneme modu: hiçbir şey uyutulmaz/kapatılmaz, yalnızca ne olacağı gösterilir'}" TextWrapping="Wrap" />
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                    <DockPanel>
+                        <ui:SymbolIcon Symbol="Info24" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding Explanation}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Padding="24,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <ui:Button Content="{l:T 'Vazgeç'}" Command="{Binding CancelCommand}" Margin="0,0,8,0" />
+                    <ui:Button Content="{l:T 'İzlemeyi başlat'}" Appearance="Primary" Icon="{ui:SymbolIcon Eye24}" Command="{Binding StartCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding Error}" Foreground="#E5534B" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

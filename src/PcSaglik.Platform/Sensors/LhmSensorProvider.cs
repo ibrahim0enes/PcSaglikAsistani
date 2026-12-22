@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using PcSaglik.Core.Abstractions;
 using PcSaglik.Core.Models;
 using PcSaglik.Platform.SystemIntegration;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.Platform.Sensors;
 
@@ -101,7 +102,7 @@ public sealed class LhmSensorProvider : ISensorProvider
         if (cpuTemp is null && _elevated)
         {
             cpuTemp = ReadAcpiFallback();
-            if (cpuTemp is not null) cpuSource = "ACPI termal bölge (yaklaşık)";
+            if (cpuTemp is not null) cpuSource = L.T("ACPI termal bölge (yaklaşık)");
         }
 
         return new SensorReadings
@@ -117,9 +118,9 @@ public sealed class LhmSensorProvider : ISensorProvider
 
     private string UnavailableReason()
     {
-        if (!_elevated) return "CPU sıcaklığı için yönetici izni gerekli (Ayarlar → Gelişmiş sensörler).";
-        if (!_pawnIoInstalled) return "CPU sıcaklığı için PawnIO sürücüsü kurulu değil (README → Gelişmiş sensörler).";
-        return "Bu donanımda CPU sıcaklık sensörü okunamadı.";
+        if (!_elevated) return L.T("CPU sıcaklığı için yönetici izni gerekli (Ayarlar → Gelişmiş sensörler).");
+        if (!_pawnIoInstalled) return L.T("CPU sıcaklığı için PawnIO sürücüsü kurulu değil (README → Gelişmiş sensörler).");
+        return L.T("Bu donanımda CPU sıcaklık sensörü okunamadı.");
     }
 
     private static (string Name, double Value)? PickCpuTemp(IHardware hw)

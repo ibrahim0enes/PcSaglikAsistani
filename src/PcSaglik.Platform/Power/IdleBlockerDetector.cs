@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using PcSaglik.Core.Settings;
 using static PcSaglik.Platform.Power.PowerNative;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.Platform.Power;
 
@@ -36,7 +37,7 @@ public sealed class IdleBlockerDetector(ILogger<IdleBlockerDetector> log) : IDis
         {
             var playing = _audio.IsPlaying();
             if (playing == true) _lastAudioAt = now;
-            if (now - _lastAudioAt < AudioMemory) reasons.Add("Ses veya video çalıyor");
+            if (now - _lastAudioAt < AudioMemory) reasons.Add(L.T("Ses veya video çalıyor"));
         }
 
         if (s.BlockOnPowerRequests && PowerRequestReason() is { } pr) reasons.Add(pr);
@@ -45,10 +46,10 @@ public sealed class IdleBlockerDetector(ILogger<IdleBlockerDetector> log) : IDis
         {
             var procs = RunningProcesses(now);
             if (s.BlockOnWindowsUpdate && UpdateProcesses.Any(procs.Contains))
-                reasons.Add("Windows Update çalışıyor (güncelleme kuruluyor veya taranıyor)");
+                reasons.Add(L.T("Windows Update çalışıyor (güncelleme kuruluyor veya taranıyor)"));
             var exceptions = s.ExceptionApps.Where(procs.Contains).ToList();
             if (exceptions.Count > 0)
-                reasons.Add("İstisna listesindeki uygulama açık: " + string.Join(", ", exceptions));
+                reasons.Add(L.T("İstisna listesindeki uygulama açık: ") + string.Join(", ", exceptions));
         }
 
         return reasons;
@@ -64,9 +65,9 @@ public sealed class IdleBlockerDetector(ILogger<IdleBlockerDetector> log) : IDis
         {
             if (CallNtPowerInformation(SystemExecutionState, IntPtr.Zero, 0, out var state, 4) != 0) return null;
             if ((state & ES_DISPLAY_REQUIRED) != 0)
-                return "Bir uygulama ekranın açık kalmasını istiyor (video, sunum veya toplantı olabilir)";
+                return L.T("Bir uygulama ekranın açık kalmasını istiyor (video, sunum veya toplantı olabilir)");
             if ((state & (ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED)) != 0)
-                return "Bir uygulama uykunun engellenmesini istiyor (indirme, yedekleme veya ses akışı olabilir)";
+                return L.T("Bir uygulama uykunun engellenmesini istiyor (indirme, yedekleme veya ses akışı olabilir)");
         }
         catch (Exception ex)
         {

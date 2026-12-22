@@ -68,4 +68,12 @@ jobs:
 
             Dosyalar kod imzalı olmadığından Windows SmartScreen "Tanınmayan uygulama" uyarısı gösterebilir:
             **Ek bilgi → Yine de çalıştır**. Tüm veriler bilgisayarınızda kalır; uygulama internete hiçbir veri göndermez.
+
+            ## Download (English)
+            - **PcSaglikAsistani-Kurulum-${{ steps.ver.outputs.version }}.exe**: installer (recommended). No administrator rights needed.
+            - **PcSaglikAsistani-Tasinabilir-${{ steps.ver.outputs.version }}.exe**: portable single file, no installation.
+
+            PC Health Assistant speaks 11 languages and follows your Windows language; change it in Settings → General → Language.
+            Requires Windows 10 (version 2004 or later) or Windows 11, 64-bit. The files are not code-signed, so SmartScreen may warn:
+            **More info → Run anyway**. All data stays on your computer; nothing is sent to the internet.
           files: dist/*

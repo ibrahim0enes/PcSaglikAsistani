@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using PcSaglik.Core.Power;
 using PcSaglik.Core.Settings;
 using PcSaglik.Platform.Power;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.Views;
 
@@ -23,14 +24,15 @@ public partial class ShutdownCountdownWindow : Window
 
     public event Action<CountdownResult>? Completed;
 
-    public ShutdownCountdownWindow(CountdownInfo info, IReadOnlyList<OpenDocumentApp> docs, int snoozeMinutes)
+    public ShutdownCountdownWindow(CountdownInfo info, IReadOnlyList<OpenDocumentApp> docs, int snoozeMinutes, bool activate = true)
     {
         InitializeComponent();
+        ShowActivated = activate; // kullanıcı yazı yazıyor olabilir: false ise odak çalınmaz, pencere yine en üstte görünür
         _info = info;
         Header.Text = PowerText.WillHappen(info.Action);
         Reason.Text = info.Reason;
-        SnoozeButton.Content = $"{snoozeMinutes} dk ertele";
-        NowButton.Content = info.Simulated ? "Şimdi uygula (test)" : $"Şimdi {PowerText.ActionName(info.Action).ToLowerInvariant()}";
+        SnoozeButton.Content = L.F($"{snoozeMinutes} dk ertele");
+        NowButton.Content = info.Simulated ? L.T("Şimdi uygula (test)") : L.F($"Şimdi {L.InSentence(PowerText.ActionName(info.Action))}");
         if (info.Simulated)
         {
             TestBadge.Visibility = Visibility.Visible;
@@ -40,10 +42,10 @@ public partial class ShutdownCountdownWindow : Window
         if (docs.Count > 0)
         {
             DocsPanel.Visibility = Visibility.Visible;
-            DocsList.Text = string.Join(", ", docs.Select(d => d.HasUnsavedMarker ? $"{d.Name} (kaydedilmemiş değişiklik görünüyor)" : d.Name));
+            DocsList.Text = string.Join(", ", docs.Select(d => d.HasUnsavedMarker ? L.F($"{d.Name} (kaydedilmemiş değişiklik görünüyor)") : d.Name));
             DocsAdvice.Text = info.Action == PowerAction.Shutdown
-                ? "Kapatma zorlanmaz: kaydedilmemiş belgesi olan uygulamalar kapanmayı durdurur ve Windows kaydetmenizi ister. Yine de önce kaydetmeniz önerilir."
-                : "Uyku ve hazırda bekletmede açık belgeler korunur; yine de önce kaydetmeniz önerilir (ör. pil biterse).";
+                ? L.T("Kapatma zorlanmaz: kaydedilmemiş belgesi olan uygulamalar kapanmayı durdurur ve Windows kaydetmenizi ister. Yine de önce kaydetmeniz önerilir.")
+                : L.T("Uyku ve hazırda bekletmede açık belgeler korunur; yine de önce kaydetmeniz önerilir (ör. pil biterse).");
         }
 
         _timer.Tick += (_, _) => Update();
@@ -69,12 +71,15 @@ public partial class ShutdownCountdownWindow : Window
         if (left <= TimeSpan.Zero)
         {
             Countdown.Text = "0";
+            CountdownUnit.Text = L.T("saniye");
             Progress.Value = 1;
             Finish(CountdownResult.Expired);
             Close();
             return;
         }
-        Countdown.Text = Math.Ceiling(left.TotalSeconds).ToString("0");
+        var seconds = (int)Math.Ceiling(left.TotalSeconds);
+        Countdown.Text = seconds > 120 ? $"{seconds / 60}:{seconds % 60:00}" : seconds.ToString();
+        CountdownUnit.Text = seconds > 120 ? L.T("dakika") : L.T("saniye");
         Progress.Value = total <= 0 ? 1 : 1 - left.TotalSeconds / total;
     }
 

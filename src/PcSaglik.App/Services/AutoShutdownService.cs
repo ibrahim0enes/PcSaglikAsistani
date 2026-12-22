@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using PcSaglik.App.Views;
@@ -83,7 +85,7 @@ public sealed class AutoShutdownService : IDisposable
             {
                 var list = new List<string>();
                 if (s.BlockOnFullscreen && activity.DoNotDisturb)
-                    list.Add($"{activity.DoNotDisturbReason ?? "Tam ekran uygulama"} sürüyor");
+                    list.Add(L.F($"{L.T(activity.DoNotDisturbReason ?? "Tam ekran uygulama")} sürüyor"));
                 list.AddRange(_blockers.Detect(s, now));
                 blockers = list;
             }
@@ -104,11 +106,11 @@ public sealed class AutoShutdownService : IDisposable
                     _dispatcher.BeginInvoke(() =>
                     {
                         _window?.CloseSilently();
-                        Execute(e.Countdown, "Geri sayım doldu");
+                        Execute(e.Countdown, L.T("Geri sayım doldu"));
                     });
                     break;
                 case BlockedWhileIdle b:
-                    var reason = $"{Core.Models.Format.Duration(b.InputIdle)} boyunca boşta, ancak: {string.Join("; ", b.Reasons)}";
+                    var reason = L.F($"{Core.Models.Format.Duration(b.InputIdle)} boyunca boşta, ancak: {string.Join("; ", b.Reasons)}");
                     Record(PowerEventKind.Blocked, s.Action, s.TestMode, reason);
                     _log.LogInformation("Otomatik kapatma engellendi: {Reason}", reason);
                     break;
@@ -153,22 +155,22 @@ public sealed class AutoShutdownService : IDisposable
         switch (result)
         {
             case CountdownResult.ExecuteNow:
-                Execute(_engine.TryBeginExecute(), "Kullanıcı 'Şimdi uygula' dedi", docs);
+                Execute(_engine.TryBeginExecute(), L.T("Kullanıcı 'Şimdi uygula' dedi"), docs);
                 break;
             case CountdownResult.Expired:
-                Execute(_engine.TryBeginExecute(), "Geri sayım doldu", docs);
+                Execute(_engine.TryBeginExecute(), L.T("Geri sayım doldu"), docs);
                 break;
             case CountdownResult.Snooze:
                 if (_engine.Snooze() is { } z)
                 {
                     var until = _engine.SnoozedUntil ?? DateTime.Now;
-                    Record(PowerEventKind.Snoozed, z.Action, z.Simulated, $"Kullanıcı {Settings.SnoozeMinutes} dk erteledi ({AutoShutdownEngine.Until(until, DateTime.Now)})");
+                    Record(PowerEventKind.Snoozed, z.Action, z.Simulated, L.F($"Kullanıcı {Settings.SnoozeMinutes} dk erteledi ({AutoShutdownEngine.Until(until, DateTime.Now)})"));
                 }
                 break;
             default:
                 if (_engine.Cancel() is { } c)
                     Record(PowerEventKind.Cancelled, c.Action, c.Simulated,
-                        result == CountdownResult.Cancel ? "Kullanıcı iptal etti" : "Uyarı penceresi kapatıldı");
+                        result == CountdownResult.Cancel ? L.T("Kullanıcı iptal etti") : L.T("Uyarı penceresi kapatıldı"));
                 break;
         }
         StatusChanged?.Invoke();
@@ -178,7 +180,7 @@ public sealed class AutoShutdownService : IDisposable
     {
         if (cd is null) return; // zaten uygulandı veya iptal edildi
         var docText = docs is { Count: > 0 }
-            ? " Açık belge uygulamaları: " + string.Join(", ", docs.Select(d => d.HasUnsavedMarker ? d.Name + " (kaydedilmemiş olabilir)" : d.Name)) + "."
+            ? L.T(" Açık belge uygulamaları: ") + string.Join(", ", docs.Select(d => d.HasUnsavedMarker ? d.Name + L.T(" (kaydedilmemiş olabilir)") : d.Name)) + "."
             : "";
         var reason = $"{trigger}. {cd.Reason}{docText}";
         var name = PowerText.ActionName(cd.Action);
@@ -187,8 +189,8 @@ public sealed class AutoShutdownService : IDisposable
         {
             Record(PowerEventKind.Simulated, cd.Action, true, reason);
             _log.LogInformation("TEST MODU: {Action} uygulanırdı. {Reason}", cd.Action, reason);
-            _toast.ShowInfo("Test modu: hiçbir şey kapatılmadı",
-                $"Gerçek modda şimdi '{name}' uygulanırdı. Ayrıntılar Ayarlar → Otomatik kapatma → Son olaylar'da.");
+            _toast.ShowInfo(L.T("Test modu: hiçbir şey kapatılmadı"),
+                L.F($"Gerçek modda şimdi '{name}' uygulanırdı. Ayrıntılar Ayarlar → Otomatik kapatma → Son olaylar'da."));
             StatusChanged?.Invoke();
             return;
         }
@@ -207,7 +209,7 @@ public sealed class AutoShutdownService : IDisposable
             }
             Record(PowerEventKind.Failed, cd.Action, false, message);
             _log.LogError("Güç işlemi başarısız: {Message}", message);
-            _dispatcher.BeginInvoke(() => _toast.ShowInfo($"{name} uygulanamadı", message));
+            _dispatcher.BeginInvoke(() => _toast.ShowInfo(L.F($"{name} uygulanamadı"), message));
         });
     }
 
@@ -215,14 +217,14 @@ public sealed class AutoShutdownService : IDisposable
     public void PauseUntil(DateTime until)
     {
         _settings.Update(s => s.AutoShutdown.PausedUntil = until);
-        Record(PowerEventKind.Paused, null, Settings.TestMode, $"Kullanıcı geçici olarak durdurdu ({AutoShutdownEngine.Until(until, DateTime.Now)})");
+        Record(PowerEventKind.Paused, null, Settings.TestMode, L.F($"Kullanıcı geçici olarak durdurdu ({AutoShutdownEngine.Until(until, DateTime.Now)})"));
         _log.LogInformation("Otomatik kapatma {Until} zamanına kadar durduruldu", until);
     }
 
     public void Resume()
     {
         _settings.Update(s => s.AutoShutdown.PausedUntil = null);
-        Record(PowerEventKind.Resumed, null, Settings.TestMode, "Kullanıcı sürdürdü");
+        Record(PowerEventKind.Resumed, null, Settings.TestMode, L.T("Kullanıcı sürdürdü"));
         _log.LogInformation("Otomatik kapatma sürdürüldü");
     }
 

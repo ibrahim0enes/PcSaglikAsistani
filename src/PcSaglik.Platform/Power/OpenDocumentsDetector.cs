@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using static PcSaglik.Platform.Power.PowerNative;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.Platform.Power;
 
@@ -17,7 +18,7 @@ public static class OpenDocumentsDetector
     private static readonly Dictionary<string, string> KnownEditors = new(StringComparer.OrdinalIgnoreCase)
     {
         ["WINWORD"] = "Word", ["EXCEL"] = "Excel", ["POWERPNT"] = "PowerPoint", ["VISIO"] = "Visio",
-        ["notepad"] = "Not Defteri", ["notepad++"] = "Notepad++", ["mspaint"] = "Paint",
+        ["notepad"] = L.N("Not Defteri"), ["notepad++"] = "Notepad++", ["mspaint"] = "Paint",
         ["Code"] = "Visual Studio Code", ["devenv"] = "Visual Studio", ["rider64"] = "Rider",
         ["idea64"] = "IntelliJ IDEA", ["pycharm64"] = "PyCharm", ["sublime_text"] = "Sublime Text",
         ["Photoshop"] = "Photoshop", ["Illustrator"] = "Illustrator", ["AfterFX"] = "After Effects",
@@ -59,7 +60,7 @@ public static class OpenDocumentsDetector
             }
             catch { continue; }
 
-            string? display = KnownEditors.TryGetValue(name, out var d) ? d
+            string? display = KnownEditors.TryGetValue(name, out var d) ? L.Maybe(d)
                 : name.StartsWith("gimp", StringComparison.OrdinalIgnoreCase) ? "GIMP"
                 : marker && !IsShell(name) ? name
                 : null;

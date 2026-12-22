@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using PcSaglik.Core.Abstractions;
 using PcSaglik.Core.Usage;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.Platform.Usage;
 
@@ -30,9 +31,9 @@ public sealed class ForegroundAppProvider(ILogger<ForegroundAppProvider> log) : 
 
     private static readonly Dictionary<string, string> FriendlyNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["explorer"] = "Dosya Gezgini / Masaüstü",
-        [AppCategoryCatalog.ShellId] = "Windows (Başlat, arama, Ayarlar)",
-        [AppCategoryCatalog.SelfId] = "PC Sağlık Asistanı",
+        ["explorer"] = L.N("Dosya Gezgini / Masaüstü"),
+        [AppCategoryCatalog.ShellId] = L.N("Windows (Başlat, arama, Ayarlar)"),
+        [AppCategoryCatalog.SelfId] = L.N("PC Sağlık Asistanı"),
     };
 
     private readonly Dictionary<string, string> _displayCache = new(StringComparer.OrdinalIgnoreCase);

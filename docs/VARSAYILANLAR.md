@@ -7,6 +7,7 @@ aralık dışı değerler otomatik olarak güvenli aralığa çekilir.
 
 | Ayar | Varsayılan | Not |
 |---|---|---|
+| Dil | Windows'un dili (`auto`) | tr, en, zh, hi, es, ar, fr, pt, ru, de, ja; Windows'un dili bunlardan biri değilse İngilizce |
 | Tema | Sistem | Açık / Koyu / Sistem |
 | Windows ile başlat | Açık | Tepside sessiz başlar |
 | Gelişmiş sensörler | **Kapalı** | Yönetici izni yalnızca kullanıcı isterse |
@@ -78,6 +79,29 @@ Bir engel veya meşguliyet olduğunda "sakin" sayacı sıfırlanır; işlem anca
 Uygulama açılışında, iptalden sonra ve uyku dönüşünde de sayaç baştan başlar. Bir işlem uygulandıktan sonra kullanıcı
 girdi yapana kadar yeniden tetiklenmez.
 
+## İş bitince uyut
+
+| Ayar | Varsayılan | Aralık |
+|---|---|---|
+| Bitince uygulanacak işlem | Uyku | Uyku / Hazırda Beklet / Kapat (hiçbiri zorlanmaz; son seçilen hatırlanır) |
+| Deneme modu | Kapalı (iş başlatılırken seçilir) | |
+| Sessizlik süresi | 10 dk | 2–120 |
+| Uyarı geri sayımı | 120 sn | 30–600 |
+| Başındaysan geri sayım (son 3 dk içinde girdi varsa) | 5 dk | 2–30 (normal geri sayımdan kısa olamaz) |
+| Ertele | 15 dk | 5–120 |
+| Çalışıyor sayılma: işlemci (1 dk ort.) | Tek çekirdeğin %5'i | 0,5–100 |
+| Çalışıyor sayılma: dosya/ağ (1 dk ort.) | 5 KB/sn | 0,5–100.000 (arayüzde 1–500) |
+| Çalışıyor sayılma: ekran kartı (1 dk ort.) | %10 (tüm motorların en yükseği) | 1–100 |
+| Tüm sistem modu eşikleri | Otomatik kapatmanınkiler | |
+| Boşta güç tüketimi | Otomatik: masaüstü 70 W, dizüstü 15 W | 0–1000 W (arayüzde 0–600) |
+| Uykudaki / kapalıyken tüketim (sabit) | 2 W / 0,5 W | |
+| Elektrik birim fiyatı | Girilmedi (yalnızca kWh) | 0–100 TL/kWh (arayüzde 0–20; para birimi Windows bölge ayarından alınır) |
+| Döndüğünde özet göster | Açık | En az 5 dk uzak kalındıysa |
+
+Sabit güvenlik kuralları: en az 2 dk izlenmeden iş bitmiş sayılmaz; iş bittiğinde son 3 dk içinde girdi varsa uyarı uzun
+geri sayımla ve odağı çalmadan açılır, ayrıca tam ekran/sunum/toplantı sürüyorsa ertelenir; 2 dk'dan uzun tur boşluğu (uyku) sessizlik sayacını sıfırlar; geri sayım uyku nedeniyle 30 sn'den fazla geç dolduysa
+işlem uygulanmaz.
+
 ## Bakım önerileri
 
 | Ayar (`settings.json` → `Maintenance`) | Varsayılan | Aralık |
@@ -136,7 +160,7 @@ uygulamalar "Eğlence" sayılır. Kullanıcının yaptığı uygulama → katego
 
 ## Ayarlar ekranından düzenlenebilenler
 
-Genel, gelişmiş sensörler, sağlıklı kullanım, otomatik kapatma, kullanım raporları (kategori adı/rengi/hedef/sınır, bildirimler,
+Genel, gelişmiş sensörler, sağlıklı kullanım, otomatik kapatma, iş bitince uyut, kullanım raporları (kategori adı/rengi/hedef/sınır, bildirimler,
 haftalık özet günü/saati, ekran süresi sınırı, saklama), durum eşikleri (CPU/GPU sıcaklığı, CPU yükü, bellek, disk,
 çalışma süresi), bakım önerisi eşikleri ve izleme aralıkları. Arayüz kaydırıcıları makul aralıklarla sınırlıdır; daha uç
 değerler `settings.json`'dan verilebilir (yukarıdaki aralıklar dahilinde). Kaydet'e basılınca tümü hemen uygulanır.

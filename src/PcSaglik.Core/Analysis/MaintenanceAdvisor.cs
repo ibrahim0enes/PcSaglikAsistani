@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using PcSaglik.Core.Models;
 using PcSaglik.Core.Settings;
 
@@ -80,21 +82,21 @@ public static class MaintenanceAdvisor
             {
                 var critical = d.Health == DiskHealth.Unhealthy;
                 list.Add(new($"disk-health-{d.Name}", critical ? RecommendationPriority.Critical : RecommendationPriority.High,
-                    $"Disk sağlığı: {d.Name}",
-                    $"Windows bu diskin durumunu '{(critical ? "Sağlıksız" : "Uyarı")}' olarak bildiriyor.",
-                    "Disk kendi arıza belirtilerini (SMART) raporluyor. Bu, yakında veri kaybı yaşanabileceği anlamına gelebilir.",
-                    "Önemli dosyalarınızı HEMEN başka bir diske veya buluta yedekleyin. Ardından diski değiştirmeyi planlayın. " +
-                    "Ayrıntı için Ayarlar → Sistem → Depolama → Gelişmiş depolama ayarları → Diskler ve birimler.",
-                    ActionRisk.None, "Yedek almak risksizdir; asıl risk beklemektir.",
-                    MaintenanceActionKind.OpenSettings, "Disk ayarlarını aç", "ms-settings:disksandvolumes"));
+                    L.F($"Disk sağlığı: {d.Name}"),
+                    L.F($"Windows bu diskin durumunu '{(critical ? L.T("Sağlıksız") : L.T("Uyarı"))}' olarak bildiriyor."),
+                    L.T("Disk kendi arıza belirtilerini (SMART) raporluyor. Bu, yakında veri kaybı yaşanabileceği anlamına gelebilir."),
+                    L.T("Önemli dosyalarınızı HEMEN başka bir diske veya buluta yedekleyin. Ardından diski değiştirmeyi planlayın. " +
+                    "Ayrıntı için Ayarlar → Sistem → Depolama → Gelişmiş depolama ayarları → Diskler ve birimler."),
+                    ActionRisk.None, L.T("Yedek almak risksizdir; asıl risk beklemektir."),
+                    MaintenanceActionKind.OpenSettings, L.T("Disk ayarlarını aç"), "ms-settings:disksandvolumes"));
             }
             if (d.Media == DiskMediaKind.Ssd && d.WearPercent is { } wear && wear >= ms.SsdWearWarningPercent)
             {
-                list.Add(new($"ssd-wear-{d.Name}", RecommendationPriority.High, $"SSD ömrü: {d.Name}",
-                    $"SSD'nin tahmini ömrünün %{wear:0}'i kullanılmış.",
-                    "SSD hücreleri sınırlı sayıda yazılabilir. Ömür sonuna yaklaşan SSD salt okunur olabilir veya arızalanabilir.",
-                    "Düzenli yedek alın ve diski değiştirmeyi planlayın. Gereksiz büyük yazmalardan (sürekli indirme/kayıt) kaçının.",
-                    ActionRisk.None, "Bilgilendirme; hiçbir şey değiştirilmez."));
+                list.Add(new($"ssd-wear-{d.Name}", RecommendationPriority.High, L.F($"SSD ömrü: {d.Name}"),
+                    L.F($"SSD'nin tahmini ömrünün %{wear:0}'i kullanılmış."),
+                    L.T("SSD hücreleri sınırlı sayıda yazılabilir. Ömür sonuna yaklaşan SSD salt okunur olabilir veya arızalanabilir."),
+                    L.T("Düzenli yedek alın ve diski değiştirmeyi planlayın. Gereksiz büyük yazmalardan (sürekli indirme/kayıt) kaçının."),
+                    ActionRisk.None, L.T("Bilgilendirme; hiçbir şey değiştirilmez.")));
             }
         }
     }
@@ -108,15 +110,15 @@ public static class MaintenanceAdvisor
             var isSystem = d.Name.TrimEnd('\\').Equals(systemRoot, StringComparison.OrdinalIgnoreCase);
             var cleanable = isSystem && cleanup is not null ? cleanup.TempBytes + cleanup.RecycleBinBytes : 0;
             list.Add(new($"disk-full-{d.Name}", critical ? RecommendationPriority.High : RecommendationPriority.Medium,
-                $"Disk dolu: {d.Name}",
-                $"{d.Name} %{d.UsedPercent:0} dolu, {Format.Bytes(d.FreeBytes)} boş.",
+                L.F($"Disk dolu: {d.Name}"),
+                L.F($"{d.Name} %{d.UsedPercent:0} dolu, {Format.Bytes(d.FreeBytes)} boş."),
                 isSystem
-                    ? "Windows'un güncelleme, takas dosyası ve geçici dosyalar için boş alana ihtiyacı var. %10–15'ten az boş alan yavaşlamaya ve güncelleme hatalarına yol açar."
-                    : "Dolu disklerde yeni dosya kaydedilemez ve parçalanma artar.",
-                (cleanable > 0 ? $"Bu ekrandaki temizlik önerileriyle yaklaşık {Format.Bytes(cleanable)} açılabilir. Ayrıca " : "") +
-                "Ayarlar → Depolama'dan büyük dosyaları ve kullanmadığınız uygulamaları görün; 'Depolama Algısı'nı açabilirsiniz.",
-                ActionRisk.None, "Depolama ayarlarını açmak hiçbir şeyi silmez; ne silineceğine siz karar verirsiniz.",
-                MaintenanceActionKind.OpenSettings, "Depolama ayarlarını aç", "ms-settings:storagesense"));
+                    ? L.T("Windows'un güncelleme, takas dosyası ve geçici dosyalar için boş alana ihtiyacı var. %10–15'ten az boş alan yavaşlamaya ve güncelleme hatalarına yol açar.")
+                    : L.T("Dolu disklerde yeni dosya kaydedilemez ve parçalanma artar."),
+                (cleanable > 0 ? L.F($"Bu ekrandaki temizlik önerileriyle yaklaşık {Format.Bytes(cleanable)} açılabilir. Ayrıca ") : "") +
+                L.T("Ayarlar → Depolama'dan büyük dosyaları ve kullanmadığınız uygulamaları görün; 'Depolama Algısı'nı açabilirsiniz."),
+                ActionRisk.None, L.T("Depolama ayarlarını açmak hiçbir şeyi silmez; ne silineceğine siz karar verirsiniz."),
+                MaintenanceActionKind.OpenSettings, L.T("Depolama ayarlarını aç"), "ms-settings:storagesense"));
         }
     }
 
@@ -126,22 +128,22 @@ public static class MaintenanceAdvisor
         if (c.TempSkippedReason is null && c.TempBytes >= ms.TempSuggestGb * Gb)
         {
             list.Add(new("temp", c.TempBytes >= 10 * Gb ? RecommendationPriority.Medium : RecommendationPriority.Low,
-                "Geçici dosyaları temizle",
-                $"Geçici klasörünüzde {c.MinAgeDays} günden eski {c.TempFiles:N0} dosya ({Format.Bytes(c.TempBytes)}) var.",
-                "Kurulum programları ve uygulamalar geçici dosyalarını çoğu zaman silmeyi unutur. Zamanla gigabaytlarca yer kaplar.",
-                $"'Temizle' yalnızca kullanıcı geçici klasörünüzdeki (%TEMP%) {c.MinAgeDays} günden eski dosyaları siler. " +
-                "Şu an kullanımda olan dosyalar atlanır; Windows klasörlerine ve belgelerinize dokunulmaz.",
-                ActionRisk.Low, "Düşük: bu dosyalar uygulamaların artık ihtiyaç duymadığı geçici dosyalardır. Silinenler Geri Dönüşüm Kutusu'na gitmez.",
-                MaintenanceActionKind.CleanTemp, "Temizle…"));
+                L.T("Geçici dosyaları temizle"),
+                L.F($"Geçici klasörünüzde {c.MinAgeDays} günden eski {c.TempFiles:N0} dosya ({Format.Bytes(c.TempBytes)}) var."),
+                L.T("Kurulum programları ve uygulamalar geçici dosyalarını çoğu zaman silmeyi unutur. Zamanla gigabaytlarca yer kaplar."),
+                L.F($"'Temizle' yalnızca kullanıcı geçici klasörünüzdeki (%TEMP%) {c.MinAgeDays} günden eski dosyaları siler. " +
+                $"Şu an kullanımda olan dosyalar atlanır; Windows klasörlerine ve belgelerinize dokunulmaz."),
+                ActionRisk.Low, L.T("Düşük: bu dosyalar uygulamaların artık ihtiyaç duymadığı geçici dosyalardır. Silinenler Geri Dönüşüm Kutusu'na gitmez."),
+                MaintenanceActionKind.CleanTemp, L.T("Temizle…")));
         }
         if (c.RecycleBinBytes >= ms.RecycleBinSuggestGb * Gb)
         {
-            list.Add(new("recycle", RecommendationPriority.Low, "Geri Dönüşüm Kutusu'nu boşalt",
-                $"Geri Dönüşüm Kutusu'nda {c.RecycleBinItems:N0} öğe ({Format.Bytes(c.RecycleBinBytes)}) var.",
-                "Sildiğiniz dosyalar Geri Dönüşüm Kutusu boşaltılana kadar diskte yer kaplamaya devam eder.",
-                "Önce Geri Dönüşüm Kutusu'nu açıp geri almak istediğiniz bir şey olmadığından emin olun, sonra 'Boşalt'a basın.",
-                ActionRisk.Medium, "Orta: boşaltılan dosyalar kalıcı olarak silinir ve geri alınamaz.",
-                MaintenanceActionKind.EmptyRecycleBin, "Boşalt…"));
+            list.Add(new("recycle", RecommendationPriority.Low, L.T("Geri Dönüşüm Kutusu'nu boşalt"),
+                L.F($"Geri Dönüşüm Kutusu'nda {c.RecycleBinItems:N0} öğe ({Format.Bytes(c.RecycleBinBytes)}) var."),
+                L.T("Sildiğiniz dosyalar Geri Dönüşüm Kutusu boşaltılana kadar diskte yer kaplamaya devam eder."),
+                L.T("Önce Geri Dönüşüm Kutusu'nu açıp geri almak istediğiniz bir şey olmadığından emin olun, sonra 'Boşalt'a basın."),
+                ActionRisk.Medium, L.T("Orta: boşaltılan dosyalar kalıcı olarak silinir ve geri alınamaz."),
+                MaintenanceActionKind.EmptyRecycleBin, L.T("Boşalt…")));
         }
     }
 
@@ -150,34 +152,34 @@ public static class MaintenanceAdvisor
         if (u is null || u.Error is not null) return;
         if (u.RebootRequired)
         {
-            list.Add(new("update-reboot", RecommendationPriority.High, "Güncelleme yeniden başlatma bekliyor",
-                "Windows bir güncellemeyi kurdu ve tamamlamak için yeniden başlatma bekliyor.",
-                "Yeniden başlatılmadan güvenlik düzeltmeleri etkin olmaz; bazı sistem dosyaları eski hâlinde kalır.",
-                "Çalışmalarınızı kaydedip uygun bir zamanda Başlat → Güç → 'Güncelleştir ve yeniden başlat'ı seçin.",
-                ActionRisk.Low, "Düşük: kaydedilmemiş çalışmalarınızı önce kaydedin.",
-                MaintenanceActionKind.OpenSettings, "Windows Update'i aç", "ms-settings:windowsupdate"));
+            list.Add(new("update-reboot", RecommendationPriority.High, L.T("Güncelleme yeniden başlatma bekliyor"),
+                L.T("Windows bir güncellemeyi kurdu ve tamamlamak için yeniden başlatma bekliyor."),
+                L.T("Yeniden başlatılmadan güvenlik düzeltmeleri etkin olmaz; bazı sistem dosyaları eski hâlinde kalır."),
+                L.T("Çalışmalarınızı kaydedip uygun bir zamanda Başlat → Güç → 'Güncelleştir ve yeniden başlat'ı seçin."),
+                ActionRisk.Low, L.T("Düşük: kaydedilmemiş çalışmalarınızı önce kaydedin."),
+                MaintenanceActionKind.OpenSettings, L.T("Windows Update'i aç"), "ms-settings:windowsupdate"));
             return;
         }
         if (u.LastQualityUpdate is { } last && (now - last).TotalDays >= ms.UpdateSuggestDays)
         {
             var days = (int)(now - last).TotalDays;
-            list.Add(new("update-old", RecommendationPriority.Medium, "Windows güncellemeleri",
-                $"Son başarılı Windows güncellemesi {days} gün önce kuruldu.",
-                "Microsoft her ay güvenlik güncellemesi yayınlar. Uzun süre güncellenmeyen bilgisayar bilinen açıklara karşı korumasız kalır.",
-                "Ayarlar → Windows Update → 'Güncelleştirmeleri denetle'. Güncellemeler duraklatıldıysa sürdürün.",
-                ActionRisk.Low, "Düşük: güncelleme sırasında yeniden başlatma gerekebilir; önce çalışmanızı kaydedin.",
-                MaintenanceActionKind.OpenSettings, "Windows Update'i aç", "ms-settings:windowsupdate"));
+            list.Add(new("update-old", RecommendationPriority.Medium, L.T("Windows güncellemeleri"),
+                L.F($"Son başarılı Windows güncellemesi {days} gün önce kuruldu."),
+                L.T("Microsoft her ay güvenlik güncellemesi yayınlar. Uzun süre güncellenmeyen bilgisayar bilinen açıklara karşı korumasız kalır."),
+                L.T("Ayarlar → Windows Update → 'Güncelleştirmeleri denetle'. Güncellemeler duraklatıldıysa sürdürün."),
+                ActionRisk.Low, L.T("Düşük: güncelleme sırasında yeniden başlatma gerekebilir; önce çalışmanızı kaydedin."),
+                MaintenanceActionKind.OpenSettings, L.T("Windows Update'i aç"), "ms-settings:windowsupdate"));
         }
     }
 
     private static void UptimeRec(TimeSpan uptime, UpdateInfo? u, ThresholdSettings t, List<Recommendation> list)
     {
         if (uptime.TotalDays < t.UptimeWarningDays || u?.RebootRequired == true) return;
-        list.Add(new("uptime", RecommendationPriority.Low, "Yeniden başlatın",
-            $"Bilgisayar {Format.Duration(uptime)} süredir yeniden başlatılmadı.",
-            "Uzun süre açık kalan sistemde bellek sızıntıları birikir, bazı güncellemeler tamamlanmaz ve sürücü hataları kalıcılaşabilir.",
-            "Çalışmanızı kaydedip Başlat → Güç → 'Yeniden başlat'ı seçin. ('Kapat', Hızlı Başlangıç nedeniyle sistemi tam sıfırlamaz.)",
-            ActionRisk.None, "Yok: yalnızca kaydedilmemiş çalışmanızı önce kaydedin."));
+        list.Add(new("uptime", RecommendationPriority.Low, L.T("Yeniden başlatın"),
+            L.F($"Bilgisayar {Format.Duration(uptime)} süredir yeniden başlatılmadı."),
+            L.T("Uzun süre açık kalan sistemde bellek sızıntıları birikir, bazı güncellemeler tamamlanmaz ve sürücü hataları kalıcılaşabilir."),
+            L.T("Çalışmanızı kaydedip Başlat → Güç → 'Yeniden başlat'ı seçin. ('Kapat', Hızlı Başlangıç nedeniyle sistemi tam sıfırlamaz.)"),
+            ActionRisk.None, L.T("Yok: yalnızca kaydedilmemiş çalışmanızı önce kaydedin.")));
     }
 
     private static void TemperatureRecs(TemperatureHistory? h, ThresholdSettings t, MaintenanceSettings ms, List<Recommendation> list)
@@ -190,18 +192,18 @@ public static class MaintenanceAdvisor
         if (!cpuHot && !gpuHot && !cpuCritical && !gpuCritical) return;
 
         var parts = new List<string>();
-        if (cpuHot || cpuCritical) parts.Add($"işlemci {h.CpuHotMinutes7d} dk {t.CpuTempWarningC:0} °C üzerinde (en yüksek {h.CpuMax7d:0} °C)");
-        if (gpuHot || gpuCritical) parts.Add($"ekran kartı {h.GpuHotMinutes7d} dk {t.GpuTempWarningC:0} °C üzerinde (en yüksek {h.GpuMax7d:0} °C)");
+        if (cpuHot || cpuCritical) parts.Add(L.F($"işlemci {h.CpuHotMinutes7d} dk {t.CpuTempWarningC:0} °C üzerinde (en yüksek {h.CpuMax7d:0} °C)"));
+        if (gpuHot || gpuCritical) parts.Add(L.F($"ekran kartı {h.GpuHotMinutes7d} dk {t.GpuTempWarningC:0} °C üzerinde (en yüksek {h.GpuMax7d:0} °C)"));
         var severe = cpuCritical || gpuCritical;
         list.Add(new("thermal", severe ? RecommendationPriority.High : RecommendationPriority.Medium,
-            "Fiziksel bakım: soğutma",
-            "Son 7 günde " + string.Join(", ", parts) + ".",
-            "Fan ve soğutucu peteklerde biriken toz hava akışını azaltır; yıllar içinde termal macun kurur. Sonuç: yüksek sıcaklık, gürültülü fan, " +
-            "performans düşüşü (termal kısma) ve daha kısa donanım ömrü.",
-            "1) Havalandırma deliklerinin açık olduğundan emin olun; dizüstünü yatak/yorgan gibi yumuşak zeminde kullanmayın. " +
-            "2) Kapalıyken hava deliklerini basınçlı havayla temizleyin (fanı döndürmeden tutun). " +
-            (severe ? "3) Sorun sürerse yetkili serviste iç temizlik ve termal macun yenilemesi yaptırın." : "3) Oyunlarda kare hızı sınırı koymak ısıyı azaltır."),
-            ActionRisk.Medium, "Orta: kasayı kendiniz açmak garantiyi etkileyebilir ve statik elektrik risklidir; emin değilseniz servise yaptırın."));
+            L.T("Fiziksel bakım: soğutma"),
+            L.F($"Son 7 günde {string.Join(", ", parts)}."),
+            L.T("Fan ve soğutucu peteklerde biriken toz hava akışını azaltır; yıllar içinde termal macun kurur. Sonuç: yüksek sıcaklık, gürültülü fan, " +
+            "performans düşüşü (termal kısma) ve daha kısa donanım ömrü."),
+            L.T("1) Havalandırma deliklerinin açık olduğundan emin olun; dizüstünü yatak/yorgan gibi yumuşak zeminde kullanmayın. " +
+            "2) Kapalıyken hava deliklerini basınçlı havayla temizleyin (fanı döndürmeden tutun). ") +
+            (severe ? L.T("3) Sorun sürerse yetkili serviste iç temizlik ve termal macun yenilemesi yaptırın.") : L.T("3) Oyunlarda kare hızı sınırı koymak ısıyı azaltır.")),
+            ActionRisk.Medium, L.T("Orta: kasayı kendiniz açmak garantiyi etkileyebilir ve statik elektrik risklidir; emin değilseniz servise yaptırın.")));
     }
 
     /// <summary>Genelde gerekmeyen başlatıcılar (oyun, sohbet, katman uygulamaları). Yalnızca öneri metninde öne çıkarılır.</summary>
@@ -218,14 +220,14 @@ public static class MaintenanceAdvisor
             .Where(i => OptionalStartupHints.Any(h => i.Name.Contains(h, StringComparison.OrdinalIgnoreCase) ||
                                                       i.Command.Contains(h, StringComparison.OrdinalIgnoreCase)))
             .Select(i => i.Name).Distinct().Take(8).ToList();
-        list.Add(new("startup", RecommendationPriority.Low, "Başlangıç uygulamalarını gözden geçirin",
-            $"Windows ile birlikte {enabled.Count} uygulama başlıyor.",
-            "Her başlangıç uygulaması açılışı yavaşlatır, arka planda bellek kullanır ve bazıları sürekli ağ/disk etkinliği yapar.",
-            "Ayarlar → Uygulamalar → Başlangıç'tan, her gün ilk iş kullanmadığınız uygulamaları kapatın. Kapatılan uygulama silinmez; elle açabilirsiniz." +
-            (optional.Count > 0 ? $" Genelde gerektiğinde açılabilenler: {string.Join(", ", optional)}." : "") +
-            " Sürücü, ses, güvenlik ve bulut yedekleme uygulamalarını açık bırakın.",
-            ActionRisk.Low, "Düşük: kapattığınız bir uygulamayı aynı ekrandan tek tıkla geri açabilirsiniz. Bu uygulama ayarı kendisi değiştirmez.",
-            MaintenanceActionKind.OpenSettings, "Başlangıç ayarlarını aç", "ms-settings:startupapps"));
+        list.Add(new("startup", RecommendationPriority.Low, L.T("Başlangıç uygulamalarını gözden geçirin"),
+            L.F($"Windows ile birlikte {enabled.Count} uygulama başlıyor."),
+            L.T("Her başlangıç uygulaması açılışı yavaşlatır, arka planda bellek kullanır ve bazıları sürekli ağ/disk etkinliği yapar."),
+            L.T("Ayarlar → Uygulamalar → Başlangıç'tan, her gün ilk iş kullanmadığınız uygulamaları kapatın. Kapatılan uygulama silinmez; elle açabilirsiniz.") +
+            (optional.Count > 0 ? L.F($" Genelde gerektiğinde açılabilenler: {string.Join(", ", optional)}.") : "") +
+            L.T(" Sürücü, ses, güvenlik ve bulut yedekleme uygulamalarını açık bırakın."),
+            ActionRisk.Low, L.T("Düşük: kapattığınız bir uygulamayı aynı ekrandan tek tıkla geri açabilirsiniz. Bu uygulama ayarı kendisi değiştirmez."),
+            MaintenanceActionKind.OpenSettings, L.T("Başlangıç ayarlarını aç"), "ms-settings:startupapps"));
     }
 
     private static void DriverRecs(IReadOnlyList<DriverInfo>? drivers, MaintenanceSettings ms, DateTime now, List<Recommendation> list)
@@ -237,37 +239,37 @@ public static class MaintenanceAdvisor
                         !d.Device.Contains("Remote", StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (old.Count == 0) return;
-        var desc = string.Join(", ", old.Select(d => $"{d.Device} ({d.Date:dd.MM.yyyy})"));
-        list.Add(new("gpu-driver", RecommendationPriority.Low, "Ekran kartı sürücüsü",
-            $"Eski sürücü: {desc}.",
-            "Yeni sürücüler oyun performansını, kararlılığı ve güvenlik açıklarını düzeltir. Tümleşik (Intel/AMD) ekran kartları da güç tüketimini etkiler.",
-            "Sürücüyü üreticinin uygulamasından güncelleyin (NVIDIA App, AMD Adrenalin, Intel Driver & Support Assistant) " +
-            "veya Windows Update → Gelişmiş seçenekler → İsteğe bağlı güncelleştirmeler.",
-            ActionRisk.Low, "Düşük: nadiren sorun çıkarır. Çıkarsa Aygıt Yöneticisi → Sürücü → 'Sürücüyü Geri Al' ile önceki sürüme dönülebilir.",
-            MaintenanceActionKind.OpenSettings, "İsteğe bağlı güncelleştirmeler", "ms-settings:windowsupdate-optionalupdates"));
+        var desc = string.Join(", ", old.Select(d => L.F($"{d.Device} ({d.Date:dd.MM.yyyy})")));
+        list.Add(new("gpu-driver", RecommendationPriority.Low, L.T("Ekran kartı sürücüsü"),
+            L.F($"Eski sürücü: {desc}."),
+            L.T("Yeni sürücüler oyun performansını, kararlılığı ve güvenlik açıklarını düzeltir. Tümleşik (Intel/AMD) ekran kartları da güç tüketimini etkiler."),
+            L.T("Sürücüyü üreticinin uygulamasından güncelleyin (NVIDIA App, AMD Adrenalin, Intel Driver & Support Assistant) " +
+            "veya Windows Update → Gelişmiş seçenekler → İsteğe bağlı güncelleştirmeler."),
+            ActionRisk.Low, L.T("Düşük: nadiren sorun çıkarır. Çıkarsa Aygıt Yöneticisi → Sürücü → 'Sürücüyü Geri Al' ile önceki sürüme dönülebilir."),
+            MaintenanceActionKind.OpenSettings, L.T("İsteğe bağlı güncelleştirmeler"), "ms-settings:windowsupdate-optionalupdates"));
     }
 
     private static void BatteryRecs(BatteryInfo? b, MaintenanceSettings ms, List<Recommendation> list)
     {
         if (b?.HealthPercent is not { } health || health >= ms.BatteryWarningPercent) return;
         var critical = health < ms.BatteryCriticalPercent;
-        list.Add(new("battery", critical ? RecommendationPriority.Medium : RecommendationPriority.Low, "Pil bakımı",
-            $"Pil, tasarım kapasitesinin %{health:0}'ini tutabiliyor ({b.FullChargeCapacityMWh / 1000.0:0.#} / {b.DesignCapacityMWh / 1000.0:0.#} Wh" +
-            (b.CycleCount is > 0 ? $", {b.CycleCount} şarj döngüsü" : "") + ").",
-            "Lityum piller zamanla kapasite kaybeder. Isı, sürekli %100 şarjda tutmak ve sık tam boşaltma bu kaybı hızlandırır.",
-            "Bilgisayar çoğunlukla prizdeyse üreticinin pil koruma modunu açın (ör. şarjı %60–80'de sınırlama: ASUS MyASUS, Lenovo Vantage, Dell Power Manager). " +
-            "Pili sıcak ortamda bırakmayın." + (critical ? " Kapasite çok düştüyse yetkili serviste pil değişimi düşünün." : ""),
-            ActionRisk.None, "Yok: bu ayarlar üreticinin uygulamasından yapılır ve geri alınabilir."));
+        list.Add(new("battery", critical ? RecommendationPriority.Medium : RecommendationPriority.Low, L.T("Pil bakımı"),
+            L.F($"Pil, tasarım kapasitesinin %{health:0}'ini tutabiliyor ({b.FullChargeCapacityMWh / 1000.0:0.#} / {b.DesignCapacityMWh / 1000.0:0.#} Wh") +
+            (b.CycleCount is > 0 ? L.F($", {b.CycleCount} şarj döngüsü") : "") + ").",
+            L.T("Lityum piller zamanla kapasite kaybeder. Isı, sürekli %100 şarjda tutmak ve sık tam boşaltma bu kaybı hızlandırır."),
+            L.T("Bilgisayar çoğunlukla prizdeyse üreticinin pil koruma modunu açın (ör. şarjı %60–80'de sınırlama: ASUS MyASUS, Lenovo Vantage, Dell Power Manager). " +
+            "Pili sıcak ortamda bırakmayın.") + (critical ? L.T(" Kapasite çok düştüyse yetkili serviste pil değişimi düşünün.") : ""),
+            ActionRisk.None, L.T("Yok: bu ayarlar üreticinin uygulamasından yapılır ve geri alınabilir.")));
     }
 
     private static void RamRec(TemperatureHistory? h, ThresholdSettings t, List<Recommendation> list)
     {
         if (h?.RamAvg7d is not { } ram || h.MinutesWithData7d < 600 || ram < t.RamWarningPercent) return;
-        list.Add(new("ram", RecommendationPriority.Low, "Bellek sürekli dolu",
-            $"Son 7 günde bellek kullanımı ortalama %{ram:0}.",
-            "Bellek sürekli doluysa Windows diske takas yapar; uygulamalar arası geçiş ve açılış yavaşlar.",
-            "Sistem Sağlığı ekranında en çok bellek kullanan uygulamalara bakın; tarayıcı sekmelerini ve başlangıç uygulamalarını azaltın. " +
-            "Sorun sürerse RAM yükseltmesi en etkili çözümdür.",
-            ActionRisk.None, "Yok: bilgilendirme."));
+        list.Add(new("ram", RecommendationPriority.Low, L.T("Bellek sürekli dolu"),
+            L.F($"Son 7 günde bellek kullanımı ortalama %{ram:0}."),
+            L.T("Bellek sürekli doluysa Windows diske takas yapar; uygulamalar arası geçiş ve açılış yavaşlar."),
+            L.T("Sistem Sağlığı ekranında en çok bellek kullanan uygulamalara bakın; tarayıcı sekmelerini ve başlangıç uygulamalarını azaltın. " +
+            "Sorun sürerse RAM yükseltmesi en etkili çözümdür."),
+            ActionRisk.None, L.T("Yok: bilgilendirme.")));
     }
 }

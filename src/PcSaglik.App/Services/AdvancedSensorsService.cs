@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using PcSaglik.App.Startup;
 using PcSaglik.Platform.Sensors;
 using PcSaglik.Platform.SystemIntegration;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.Services;
 
@@ -13,13 +14,13 @@ namespace PcSaglik.App.Services;
 /// </summary>
 public sealed class AdvancedSensorsService(SettingsService settings, ILogger<AdvancedSensorsService> log)
 {
-    public const string Explanation =
-        "CPU sıcaklığı, fan hızları ve disk sağlığı (SMART) gibi değerler donanıma doğrudan erişim gerektirdiği için " +
+    public static string Explanation =>
+        L.T("CPU sıcaklığı, fan hızları ve disk sağlığı (SMART) gibi değerler donanıma doğrudan erişim gerektirdiği için " +
         "Windows bunları yalnızca yönetici izniyle okumaya izin verir.\n\n" +
         "Bu özelliği açtığınızda tek seferlik bir Windows onayı (UAC) istenir ve bir zamanlanmış görev oluşturulur. " +
         "Görev, uygulamayı oturum açtığınızda yönetici olarak başlatır; her açılışta yeniden onay istenmez.\n\n" +
         "Uygulama bu izni yalnızca sensörleri okumak için kullanır. Kayıt defterine veya sistem dosyalarına dokunmaz, " +
-        "hiçbir veriyi internete göndermez. Özelliği istediğiniz zaman kapatabilirsiniz.";
+        "hiçbir veriyi internete göndermez. Özelliği istediğiniz zaman kapatabilirsiniz.");
 
     public bool IsElevated => Elevation.IsElevated;
 
@@ -34,7 +35,7 @@ public sealed class AdvancedSensorsService(SettingsService settings, ILogger<Adv
         settings.Update(s => s.General.AdvancedSensors = true);
         TrySetAutoStart(false); // Açılışı artık zamanlanmış görev üstleniyor.
         log.LogInformation("Gelişmiş sensörler etkinleştirildi");
-        return (true, "Gelişmiş sensörler açıldı. Uygulama şimdi yönetici olarak yeniden başlatılacak.");
+        return (true, L.T("Gelişmiş sensörler açıldı. Uygulama şimdi yönetici olarak yeniden başlatılacak."));
     }
 
     /// <summary>Görevi siler ve normal moda döner.</summary>
@@ -45,7 +46,7 @@ public sealed class AdvancedSensorsService(SettingsService settings, ILogger<Adv
         if (IsElevated)
         {
             ok = await Task.Run(() => ElevatedTask.Delete(out var output) || !ElevatedTask.Exists());
-            message = ok ? "" : "Zamanlanmış görev silinemedi.";
+            message = ok ? "" : L.T("Zamanlanmış görev silinemedi.");
         }
         else
         {
@@ -57,8 +58,8 @@ public sealed class AdvancedSensorsService(SettingsService settings, ILogger<Adv
         TrySetAutoStart(settings.Current.General.StartWithWindows);
         log.LogInformation("Gelişmiş sensörler kapatıldı");
         return (true, IsElevated
-            ? "Gelişmiş sensörler kapatıldı. Uygulama bir sonraki açılışta normal izinle çalışacak."
-            : "Gelişmiş sensörler kapatıldı.");
+            ? L.T("Gelişmiş sensörler kapatıldı. Uygulama bir sonraki açılışta normal izinle çalışacak.")
+            : L.T("Gelişmiş sensörler kapatıldı."));
     }
 
     private async Task<(bool, string)> RunElevatedHelperAsync(string args)
@@ -66,18 +67,18 @@ public sealed class AdvancedSensorsService(SettingsService settings, ILogger<Adv
         try
         {
             using var p = Process.Start(new ProcessStartInfo(AppPaths.ExePath, args) { UseShellExecute = true, Verb = "runas" });
-            if (p is null) return (false, "Yardımcı işlem başlatılamadı.");
+            if (p is null) return (false, L.T("Yardımcı işlem başlatılamadı."));
             await p.WaitForExitAsync();
-            return p.ExitCode == 0 ? (true, "") : (false, "Zamanlanmış görev işlemi başarısız oldu. Ayrıntılar günlük dosyasında.");
+            return p.ExitCode == 0 ? (true, "") : (false, L.T("Zamanlanmış görev işlemi başarısız oldu. Ayrıntılar günlük dosyasında."));
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) // ERROR_CANCELLED
         {
-            return (false, "Yönetici izni verilmedi; hiçbir şey değiştirilmedi.");
+            return (false, L.T("Yönetici izni verilmedi; hiçbir şey değiştirilmedi."));
         }
         catch (Exception ex)
         {
             log.LogError(ex, "Yükseltilmiş yardımcı çalıştırılamadı");
-            return (false, "İşlem başlatılamadı: " + ex.Message);
+            return (false, L.T("İşlem başlatılamadı: ") + ex.Message);
         }
     }
 

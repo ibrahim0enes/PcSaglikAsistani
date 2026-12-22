@@ -94,6 +94,23 @@ public sealed class Database
             value TEXT
         );
         """,
+        // v5 (Aşama 5): "İş bitince uyut" geçmişi ve tahmini enerji tasarrufu. Yalnızca uygulama adı ve süreler saklanır.
+        """
+        CREATE TABLE job_runs(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            started INTEGER NOT NULL,
+            finished INTEGER,
+            name TEXT NOT NULL,
+            mode TEXT NOT NULL,               -- JobFinishMode
+            outcome TEXT NOT NULL,            -- JobOutcomeKind
+            action TEXT,                      -- PowerAction
+            simulated INTEGER NOT NULL DEFAULT 0,
+            off_seconds INTEGER,              -- uyku/kapalı kalınan süre (deneme modunda: "olurdu")
+            saved_kwh REAL,
+            reason TEXT
+        );
+        CREATE INDEX ix_job_runs_started ON job_runs(started);
+        """,
     ];
 
     public Database(string path, ILogger<Database> log)

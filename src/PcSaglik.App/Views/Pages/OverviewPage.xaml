@@ -1,6 +1,7 @@
 <UserControl x:Class="PcSaglik.App.Views.Pages.OverviewPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:PcSaglik.App.Localization"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:vm="clr-namespace:PcSaglik.App.ViewModels"
              xmlns:c="clr-namespace:PcSaglik.App.Controls"
@@ -11,11 +12,16 @@
                 <StackPanel>
                     <DockPanel>
                         <ui:SymbolIcon Symbol="{Binding Symbol}" FontSize="18" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        <ContentPresenter DockPanel.Dock="Right" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
-                        <TextBlock Text="{Binding Title}" Margin="8,0" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <!-- Veri yoksa rozet gizlenir: değer satırı zaten "Veri yok" yazar. -->
+                        <Border DockPanel.Dock="Right" VerticalAlignment="Center" Visibility="{Binding HasLevel, Converter={StaticResource BoolToVis}}">
+                            <ContentPresenter Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
+                        </Border>
+                        <Viewbox Margin="8,0" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource Caption}" TextWrapping="NoWrap" />
+                        </Viewbox>
                     </DockPanel>
-                    <TextBlock Text="{Binding Value}" Style="{StaticResource BigValue}" Margin="0,10,0,0" />
-                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <Viewbox Style="{StaticResource FitOneLine}" Margin="0,10,0,0"><TextBlock Text="{Binding Value}" Style="{StaticResource BigValue}" /></Viewbox>
+                    <TextBlock Text="{Binding Detail}" ToolTip="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     <c:Sparkline Values="{Binding History}" Maximum="{Binding HistoryMax}" Height="36" Margin="0,10,0,0"
                                  Stroke="{Binding Level, Converter={StaticResource StatusBrush}}" />
                 </StackPanel>
@@ -26,7 +32,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,24,16,24">
             <TextBlock Text="{Binding Greeting}" Style="{StaticResource PageTitle}" />
-            <TextBlock Text="Bilgisayarının ve senin sağlığın bir bakışta." Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,18" />
+            <TextBlock Text="{l:T 'Bilgisayarının ve senin sağlığın bir bakışta.'}" Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,18" />
 
             <Border Style="{StaticResource CardBorder}" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                     Visibility="{Binding DoNotDisturb, Converter={StaticResource EmptyToCollapsed}}">
@@ -48,9 +54,9 @@
                         <c:ScoreRing DockPanel.Dock="Left" Width="150" Height="150" Thickness="12"
                                      Value="{Binding Score}" Level="{Binding ScoreLevel}" Caption="{Binding ScoreCaption}" />
                         <StackPanel Margin="18,8,0,0">
-                            <TextBlock Text="Sağlık Skoru" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                            <TextBlock Text="{l:T 'Sağlık Skoru'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
                             <TextBlock Text="{Binding ScoreSummary}" Style="{StaticResource Caption}" />
-                            <ui:Button Content="Dökümü gör" Margin="0,14,0,0" Command="{Binding OpenHealthCommand}" Icon="{ui:SymbolIcon DocumentBulletList24}" />
+                            <ui:Button Content="{l:T 'Dökümü gör'}" Margin="0,14,0,0" Command="{Binding OpenHealthCommand}" Icon="{ui:SymbolIcon DocumentBulletList24}" />
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -58,9 +64,9 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Clock24" FontSize="18" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="Bugünkü ekran süresi" Margin="8,0" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:T 'Bugünkü ekran süresi'}" Margin="8,0" Style="{StaticResource Caption}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Text="{Binding ScreenTimeToday}" Style="{StaticResource BigValue}" Margin="0,14,0,4" />
+                        <Viewbox Style="{StaticResource FitOneLine}" Margin="0,14,0,4"><TextBlock Text="{Binding ScreenTimeToday}" Style="{StaticResource BigValue}" /></Viewbox>
                         <TextBlock Text="{Binding BreakInfo}" Style="{StaticResource Caption}" />
                     </StackPanel>
                 </Border>
@@ -68,11 +74,11 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Timer24" FontSize="18" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Text="Kesintisiz kullanım" Margin="8,0" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{l:T 'Kesintisiz kullanım'}" Margin="8,0" Style="{StaticResource Caption}" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Text="{Binding ContinuousUse}" Style="{StaticResource BigValue}" FontFamily="Segoe UI Variable Display, Segoe UI" Margin="0,14,0,4" />
+                        <Viewbox Style="{StaticResource FitOneLine}" Margin="0,14,0,4"><TextBlock Text="{Binding ContinuousUse}" Style="{StaticResource BigValue}" FontFamily="Segoe UI Variable Display, Segoe UI" /></Viewbox>
                         <TextBlock Text="{Binding NextReminder}" Style="{StaticResource Caption}" />
-                        <ui:Button Content="Mola ver" Appearance="Primary" Margin="0,12,0,0" Command="{Binding StartBreakCommand}"
+                        <ui:Button Content="{l:T 'Mola ver'}" Appearance="Primary" Margin="0,12,0,0" Command="{Binding StartBreakCommand}"
                                    Icon="{ui:SymbolIcon Accessibility24}" />
                     </StackPanel>
                 </Border>
@@ -88,9 +94,36 @@
 
             <Border Style="{StaticResource CardBorder}" Visibility="{Binding SensorNotice, Converter={StaticResource EmptyToCollapsed}}">
                 <DockPanel>
-                    <ui:Button DockPanel.Dock="Right" Content="Ayarlar" Command="{Binding OpenSettingsCommand}" VerticalAlignment="Center" />
+                    <ui:Button DockPanel.Dock="Right" Content="{l:T 'Ayarlar'}" Command="{Binding OpenSettingsCommand}" VerticalAlignment="Center" />
                     <ui:SymbolIcon Symbol="Lightbulb24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <TextBlock Text="{Binding SensorNotice}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- İş bitince uyut -->
+            <Border Style="{StaticResource CardBorder}">
+                <DockPanel>
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="WeatherMoon24" FontSize="22" Margin="0,0,12,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:Button Content="{l:T 'İş bitince uyut…'}" Appearance="Primary" Command="{Binding OpenJobWatchCommand}"
+                                   Visibility="{Binding JobActive, Converter={StaticResource InvertBoolToVis}}" />
+                        <ui:Button Content="{l:T 'İzlemeyi durdur'}" Command="{Binding StopJobCommand}"
+                                   Visibility="{Binding JobActive, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="4" Padding="8,2" Margin="0,0,12,0" VerticalAlignment="Center"
+                            Background="#33F59E0B" Visibility="{Binding JobSimulated, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{l:T 'DENEME'}" FontSize="11" FontWeight="SemiBold" Foreground="#F59E0B" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Visibility="{Binding JobActive, Converter={StaticResource InvertBoolToVis}}">
+                        <TextBlock Text="{l:T 'İş bitince uyut'}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                        <TextBlock Text="{l:T 'Yapay zeka, render ya da indirme bitince bilgisayar saatlerce boşuna açık kalmasın: işi seç, bitince uyusun.'}"
+                                   Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center" Visibility="{Binding JobActive, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding JobTitle}" Style="{StaticResource Body}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding JobText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
                 </DockPanel>
             </Border>
 
@@ -98,26 +131,26 @@
             <Border Style="{StaticResource CardBorder}" Visibility="{Binding AutoShutdownVisible, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:Button Content="1 saat durdur" Command="{Binding PauseAutoShutdownCommand}" Margin="0,0,8,0"
+                        <ui:Button Content="{l:T '1 saat durdur'}" Command="{Binding PauseAutoShutdownCommand}" Margin="0,0,8,0"
                                    Visibility="{Binding AutoShutdownPaused, Converter={StaticResource InvertBoolToVis}}" />
-                        <ui:Button Content="Sürdür" Command="{Binding ResumeAutoShutdownCommand}" Margin="0,0,8,0"
+                        <ui:Button Content="{l:T 'Sürdür'}" Command="{Binding ResumeAutoShutdownCommand}" Margin="0,0,8,0"
                                    Visibility="{Binding AutoShutdownPaused, Converter={StaticResource BoolToVis}}" />
-                        <ui:Button Content="Ayarlar" Command="{Binding OpenSettingsCommand}" />
+                        <ui:Button Content="{l:T 'Ayarlar'}" Command="{Binding OpenSettingsCommand}" />
                     </StackPanel>
                     <ui:SymbolIcon Symbol="Power24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <Border DockPanel.Dock="Right" CornerRadius="4" Padding="8,2" Margin="0,0,12,0" VerticalAlignment="Center"
                             Background="#33F59E0B" Visibility="{Binding AutoShutdownTest, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="TEST MODU" FontSize="11" FontWeight="SemiBold" Foreground="#F59E0B" />
+                        <TextBlock Text="{l:T 'TEST MODU'}" FontSize="11" FontWeight="SemiBold" Foreground="#F59E0B" />
                     </Border>
                     <TextBlock Text="{Binding AutoShutdownText}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
             </Border>
 
-            <TextBlock Text="Öne çıkan öneriler" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="{l:T 'Öne çıkan öneriler'}" Style="{StaticResource SectionTitle}" />
             <Border Style="{StaticResource CardBorder}" Visibility="{Binding HasNoRecommendations, Converter={StaticResource BoolToVis}}">
                 <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon Symbol="Sparkle24" FontSize="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                    <TextBlock Text="Şu an önerilecek bir şey yok, her şey yolunda görünüyor." Style="{StaticResource Body}" VerticalAlignment="Center" />
+                    <TextBlock Text="{l:T 'Şu an önerilecek bir şey yok, her şey yolunda görünüyor.'}" Style="{StaticResource Body}" VerticalAlignment="Center" />
                 </StackPanel>
             </Border>
             <ItemsControl ItemsSource="{Binding Recommendations}">
@@ -127,7 +160,7 @@
                             <DockPanel>
                                 <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Margin="0,0,14,0"
                                         Background="{Binding Level, Converter={StaticResource StatusBrush}}" />
-                                <ui:Button DockPanel.Dock="Right" Content="Ayrıntılar" VerticalAlignment="Center" Margin="12,0,0,0"
+                                <ui:Button DockPanel.Dock="Right" Content="{l:T 'Ayrıntılar'}" VerticalAlignment="Center" Margin="12,0,0,0"
                                            Command="{Binding DataContext.OpenTargetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                            CommandParameter="{Binding Target}" />
                                 <StackPanel>
@@ -135,8 +168,8 @@
                                         <ContentPresenter DockPanel.Dock="Right" Content="{Binding Level}" ContentTemplate="{StaticResource StatusBadge}" />
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Style="{StaticResource Body}" />
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Reason, StringFormat='Neden: {0}'}" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Advice, StringFormat='Ne yapmalı: {0}'}" Style="{StaticResource Body}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Reason, StringFormat={l:T 'Neden: {0}'}}" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Advice, StringFormat={l:T 'Ne yapmalı: {0}'}}" Style="{StaticResource Body}" Margin="0,4,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>

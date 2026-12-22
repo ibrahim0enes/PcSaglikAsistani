@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using PcSaglik.Core.Ergonomics;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.Views;
 
@@ -43,9 +44,9 @@ public partial class BreakWindow : Window
             _finished = true;
             Countdown.Text = "00:00";
             Progress.Value = 1;
-            Header.Text = "Mola tamamlandı";
-            Step.Text = "Harika! Dinlenmiş gözler ve gevşemiş kaslarla devam edebilirsin.";
-            EndButton.Content = "Kapat";
+            Header.Text = L.T("Mola tamamlandı");
+            Step.Text = L.T("Harika! Dinlenmiş gözler ve gevşemiş kaslarla devam edebilirsin.");
+            EndButton.Content = L.T("Kapat");
             // 15 sn sonra kendiliğinden kapan.
             var close = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
             close.Tick += (_, _) => { close.Stop(); Close(); };

@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.Startup;
 
@@ -77,8 +78,8 @@ public static class Packaging
     private static string? StartupNote(StartupTaskState state) => state switch
     {
         StartupTaskState.DisabledByUser =>
-            "Windows'ta kapatılmış. Açmak için: Görev Yöneticisi → Başlangıç uygulamaları → PC Sağlık Asistanı → Etkinleştir.",
-        StartupTaskState.DisabledByPolicy => "Kuruluşunuzun ilkesi bu uygulamanın Windows ile başlamasına izin vermiyor.",
+            L.T("Windows'ta kapatılmış. Açmak için: Görev Yöneticisi → Başlangıç uygulamaları → PC Sağlık Asistanı → Etkinleştir."),
+        StartupTaskState.DisabledByPolicy => L.T("Kuruluşunuzun ilkesi bu uygulamanın Windows ile başlamasına izin vermiyor."),
         _ => null,
     };
 }

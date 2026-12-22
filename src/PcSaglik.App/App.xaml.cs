@@ -20,6 +20,7 @@ using PcSaglik.Platform.SystemIntegration;
 using PcSaglik.Platform.Usage;
 using Serilog;
 using Wpf.Ui.Controls;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App;
 
@@ -84,6 +85,11 @@ public partial class App : Application
         _log = services.GetRequiredService<ILoggerFactory>().CreateLogger("App");
         var settings = services.GetRequiredService<SettingsService>();
 
+        // Dil: ilk metin üretilmeden önce seçilir. Her pencere açılırken yazı yönü ve yazı dili seçili dile göre ayarlanır.
+        ApplyLanguage(settings.Current);
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => Localization.LocalizedWindow.Apply((Window)sender)));
+
         // 2) Gelişmiş sensörler: yönetici örneğine yönlendir
         if (settings.Current.General.AdvancedSensors && !Packaging.IsPackaged && !Elevation.IsElevated && !args.ElevatedTask)
         {
@@ -118,8 +124,8 @@ public partial class App : Application
         if (!SingleInstance.TryAcquire(args.ElevatedTask ? TimeSpan.FromSeconds(10) : TimeSpan.Zero))
         {
             if (!startHidden && !SingleInstance.SignalExisting())
-                System.Windows.MessageBox.Show("PC Sağlık Asistanı zaten çalışıyor. Açmak için sistem tepsisindeki simgeye tıklayın.",
-                    "PC Sağlık Asistanı", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                System.Windows.MessageBox.Show(L.T("PC Sağlık Asistanı zaten çalışıyor. Açmak için sistem tepsisindeki simgeye tıklayın."),
+                    L.T("PC Sağlık Asistanı"), System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
             Shutdown();
             return;
         }
@@ -141,10 +147,11 @@ public partial class App : Application
         monitor.Start();
         services.GetRequiredService<SystemAnalysisService>().Start();
         services.GetRequiredService<UsageService>().Start(Dispatcher);
+        services.GetRequiredService<JobWatchService>().Start(Dispatcher);
         // Windows kapanırken/oturum kapanırken: verileri yaz ve temiz çık (kapanmayı engellemeyiz).
         SessionEnding += (_, _) => { _log.LogInformation("Windows oturumu sonlanıyor"); StopServices(); };
 
-        services.GetRequiredService<TrayService>().Create(() => ShowMainWindow(), reminders.StartBreak, ExitApplication);
+        services.GetRequiredService<TrayService>().Create(() => ShowMainWindow(), reminders.StartBreak, ShowJobWatchWindow, ExitApplication);
         SingleInstance.ListenForShowRequests(() => Dispatcher.BeginInvoke(() => ShowMainWindow()));
         SingleInstance.ListenForExitRequests(() => Dispatcher.BeginInvoke(() =>
         {
@@ -212,6 +219,11 @@ public partial class App : Application
             sp.GetRequiredService<MonitoringService>(), sp.GetRequiredService<IForegroundAppProvider>(),
             sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<ToastNotifier>(), sp.GetRequiredService<ILogger<UsageService>>()));
+        sc.AddSingleton(sp => new JobWatchService(
+            sp.GetRequiredService<MonitoringService>(), sp.GetRequiredService<SystemMetricsProvider>(),
+            sp.GetRequiredService<PowerActions>(), sp.GetRequiredService<HistoryHolder>().Repository,
+            sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ToastNotifier>(),
+            sp.GetRequiredService<ILogger<JobWatchService>>()));
         sc.AddSingleton<TrayService>();
         sc.AddSingleton<AdvancedSensorsService>();
         return sc.BuildServiceProvider();
@@ -234,12 +246,13 @@ public partial class App : Application
         var usage = sp.GetRequiredService<UsageService>();
         return
         [
-            new("overview", "Genel Bakış", SymbolRegular.Home24, nav => new OverviewViewModel(monitor, engine, reminders, settings, autoShutdown, analysis, nav)),
-            new("health", "Sistem Sağlığı", SymbolRegular.DesktopPulse24, nav => new SystemHealthViewModel(monitor, settings, analysis, history, () => metrics.GpuByPid, nav)),
-            new("ergonomics", "Kullanım & Sağlık", SymbolRegular.PersonHeart24, nav => new ErgonomicsViewModel(monitor, engine, reminders, history, settings, nav)),
-            new("maintenance", "Bakım", SymbolRegular.Wrench24, _ => new MaintenanceViewModel(analysis, settings, sp.GetRequiredService<ToastNotifier>())),
-            new("reports", "Raporlar", SymbolRegular.DataPie24, nav => new ReportsViewModel(usage, settings, nav)),
-            new("settings", "Ayarlar", SymbolRegular.Settings24, _ => new SettingsViewModel(settings, sp.GetRequiredService<AdvancedSensorsService>(), autoShutdown, usage)),
+            new("overview", L.T("Genel Bakış"), SymbolRegular.Home24, nav => new OverviewViewModel(monitor, engine, reminders, settings, autoShutdown, analysis,
+                sp.GetRequiredService<JobWatchService>(), ShowJobWatchWindow, nav)),
+            new("health", L.T("Sistem Sağlığı"), SymbolRegular.DesktopPulse24, nav => new SystemHealthViewModel(monitor, settings, analysis, history, () => metrics.GpuByPid, nav)),
+            new("ergonomics", L.T("Kullanım & Sağlık"), SymbolRegular.PersonHeart24, nav => new ErgonomicsViewModel(monitor, engine, reminders, history, settings, nav)),
+            new("maintenance", L.T("Bakım"), SymbolRegular.Wrench24, _ => new MaintenanceViewModel(analysis, settings, sp.GetRequiredService<ToastNotifier>())),
+            new("reports", L.T("Raporlar"), SymbolRegular.DataPie24, nav => new ReportsViewModel(usage, settings, nav)),
+            new("settings", L.T("Ayarlar"), SymbolRegular.Settings24, _ => new SettingsViewModel(settings, sp.GetRequiredService<AdvancedSensorsService>(), autoShutdown, usage)),
         ];
     }
 
@@ -271,10 +284,65 @@ public partial class App : Application
         if (page is not null && _mainWindow.DataContext is MainViewModel main) main.Navigate(page);
     }
 
+    private JobWatchWindow? _jobWindow;
+
+    /// <summary>"İş bitince uyut" başlatma penceresi (tek örnek).</summary>
+    public void ShowJobWatchWindow()
+    {
+        if (_services is null) return;
+        if (_jobWindow is null)
+        {
+            _jobWindow = new JobWatchWindow(new JobWatchViewModel(_services.GetRequiredService<JobWatchService>()));
+            _jobWindow.Closed += (_, _) => _jobWindow = null;
+            _jobWindow.Show();
+        }
+        if (_jobWindow.WindowState == WindowState.Minimized) _jobWindow.WindowState = WindowState.Normal;
+        _jobWindow.Activate();
+    }
+
     private void OnSettingsChanged(Core.Settings.AppSettings s)
     {
         _services?.GetRequiredService<ThemeService>().Apply(s.General.Theme);
         SyncAutoStart(s);
+        if (ApplyLanguage(s)) RefreshLanguage();
+    }
+
+    private static bool _languageApplied;
+
+    /// <summary>Ayardaki dili uygular; dil değiştiyse true.</summary>
+    private static bool ApplyLanguage(Core.Settings.AppSettings s)
+    {
+        var code = L.Resolve(s.General.Language);
+        if (code == L.Language.Code && _languageApplied) return false;
+        L.Set(code);
+        _languageApplied = true;
+        _log.LogInformation("Arayüz dili: {Code} (ayar: {Setting})", code, s.General.Language);
+        return true;
+    }
+
+    /// <summary>
+    /// Dil değişince: açık pencereler yeni dilde yeniden oluşturulur, tepsi menüsü yenilenir. Uygulama yeniden başlatılmaz;
+    /// süren iş izleme, mola sayaçları ve ölçümler kesilmez.
+    /// </summary>
+    private void RefreshLanguage()
+    {
+        if (_services is null) return;
+        _services.GetRequiredService<TrayService>().RefreshLanguage();
+        _jobWindow?.Close();
+        if (_mainWindow is { } old)
+        {
+            var (left, top, width, height, state) = (old.Left, old.Top, old.Width, old.Height, old.WindowState);
+            old.Close();
+            ShowMainWindow("settings");
+            if (_mainWindow is { } w)
+            {
+                if (state == WindowState.Normal) (w.Left, w.Top, w.Width, w.Height) = (left, top, width, height);
+                else w.WindowState = state;
+            }
+        }
+        // Son taramanın hata/durum metinleri eski dilde üretilmişti.
+        var analysis = _services.GetRequiredService<SystemAnalysisService>();
+        if (analysis.LastScan is not null) _ = analysis.ScanAsync(force: false);
     }
 
     /// <summary>
@@ -314,8 +382,8 @@ public partial class App : Application
         app.StopServices();
         if (!LaunchElevatedInstance())
         {
-            System.Windows.MessageBox.Show("Yönetici olarak yeniden başlatılamadı. Uygulamayı kapatıp yeniden açmayı deneyin.",
-                "PC Sağlık Asistanı", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show(L.T("Yönetici olarak yeniden başlatılamadı. Uygulamayı kapatıp yeniden açmayı deneyin."),
+                L.T("PC Sağlık Asistanı"), System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
         app.Shutdown();
     }
@@ -409,6 +477,8 @@ public partial class App : Application
             _services.GetService<AutoShutdownService>()?.Dispose();
             _services.GetService<SystemAnalysisService>()?.Dispose();
             _services.GetService<UsageService>()?.Dispose();
+            _jobWindow?.Close();
+            _services.GetService<JobWatchService>()?.Dispose();
             var monitor = _services.GetService<MonitoringService>();
             monitor?.Stop();
             monitor?.Dispose();

@@ -7,6 +7,7 @@ using PcSaglik.Core.Models;
 using PcSaglik.Core.Settings;
 using PcSaglik.Core.Usage;
 using PcSaglik.Data;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.Services;
 
@@ -195,7 +196,7 @@ public sealed class UsageService : IDisposable
     }
 
     private void Show(string title, string message) =>
-        _dispatcher?.BeginInvoke(() => _toast.ShowInfo(title, message, "reports", "Raporu aç"));
+        _dispatcher?.BeginInvoke(() => _toast.ShowInfo(title, message, "reports", L.T("Raporu aç")));
 
     /// <summary>Raporu veritabanı ve henüz yazılmamış son dakikadan üretir (arayüz veya arka plan iş parçacığında).</summary>
     public UsageReport BuildReport(ReportPeriod period, DateTime now)

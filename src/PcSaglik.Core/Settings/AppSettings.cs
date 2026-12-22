@@ -19,6 +19,7 @@ public sealed class AppSettings
     public AutoShutdownSettings AutoShutdown { get; set; } = new();
     public MaintenanceSettings Maintenance { get; set; } = new();
     public UsageSettings Usage { get; set; } = new();
+    public JobWatchSettings JobWatch { get; set; } = new();
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -39,12 +40,15 @@ public sealed class AppSettings
         AutoShutdown ??= new();
         Maintenance ??= new();
         Usage ??= new();
+        JobWatch ??= new();
+        General.Language = Localization.L.Find(General.Language)?.Code ?? Localization.L.Auto;
         Monitoring.Normalize();
         Thresholds.Normalize();
         Ergonomics.Normalize();
         AutoShutdown.Normalize();
         Maintenance.Normalize();
         Usage.Normalize();
+        JobWatch.Normalize();
         return this;
     }
 
@@ -54,6 +58,8 @@ public sealed class AppSettings
 
 public sealed class GeneralSettings
 {
+    /// <summary>Arayüz dili: "auto" (Windows görüntü dili) veya <see cref="Localization.L.Languages"/> içindeki bir kod.</summary>
+    public string Language { get; set; } = Localization.L.Auto;
     public AppTheme Theme { get; set; } = AppTheme.System;
     /// <summary>Windows açılışında tepside başlat.</summary>
     public bool StartWithWindows { get; set; } = true;

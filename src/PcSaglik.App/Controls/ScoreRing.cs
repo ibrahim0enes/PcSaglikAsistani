@@ -1,4 +1,4 @@
-using System.Globalization;
+using PcSaglik.Core.Localization;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -34,6 +34,8 @@ public sealed class ScoreRing : FrameworkElement
     public string Caption { get => (string)GetValue(CaptionProperty); set => SetValue(CaptionProperty, value); }
     public double Thickness { get => (double)GetValue(ThicknessProperty); set => SetValue(ThicknessProperty, value); }
     public Brush Foreground { get => (Brush)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
+
+    public ScoreRing() => FlowDirection = FlowDirection.LeftToRight; // sağdan sola dillerde sayı aynalanmasın
 
     private static void OnValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -82,9 +84,9 @@ public sealed class ScoreRing : FrameworkElement
 
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var typeface = new Typeface(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-        var text = new FormattedText(Level == StatusLevel.Unknown ? "—" : value.ToString("0"), CultureInfo.CurrentUICulture,
+        var text = new FormattedText(Level == StatusLevel.Unknown ? "—" : value.ToString("0"), L.TextCulture,
             FlowDirection.LeftToRight, typeface, size * 0.3, Foreground, dpi);
-        var captionText = new FormattedText(Caption ?? "", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+        var captionText = new FormattedText(Caption ?? "", L.TextCulture, FlowDirection.LeftToRight,
             new Typeface("Segoe UI"), Math.Max(11, size * 0.09), brush, dpi);
         var totalH = text.Height + captionText.Height;
         dc.DrawText(text, new Point(center.X - text.Width / 2, center.Y - totalH / 2));

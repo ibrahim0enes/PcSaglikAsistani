@@ -8,6 +8,7 @@ using PcSaglik.Core.Models;
 using PcSaglik.Platform.Analysis;
 using WpfUiMessageBox = Wpf.Ui.Controls.MessageBox;
 using WpfUiMessageBoxResult = Wpf.Ui.Controls.MessageBoxResult;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.ViewModels;
 
@@ -22,18 +23,18 @@ public sealed record RecommendationCard(Recommendation Item)
     public StatusLevel Level => Item.Level;
     public string PriorityText => Item.Priority switch
     {
-        RecommendationPriority.Critical => "Öncelik: Acil",
-        RecommendationPriority.High => "Öncelik: Yüksek",
-        RecommendationPriority.Medium => "Öncelik: Orta",
-        RecommendationPriority.Low => "Öncelik: Düşük",
-        _ => "Bilgi",
+        RecommendationPriority.Critical => L.T("Öncelik: Acil"),
+        RecommendationPriority.High => L.T("Öncelik: Yüksek"),
+        RecommendationPriority.Medium => L.T("Öncelik: Orta"),
+        RecommendationPriority.Low => L.T("Öncelik: Düşük"),
+        _ => L.T("Bilgi"),
     };
     public string RiskBadge => Item.Risk switch
     {
-        ActionRisk.None => "Risk: Yok",
-        ActionRisk.Low => "Risk: Düşük",
-        ActionRisk.Medium => "Risk: Orta",
-        _ => "Risk: Yüksek",
+        ActionRisk.None => L.T("Risk: Yok"),
+        ActionRisk.Low => L.T("Risk: Düşük"),
+        ActionRisk.Medium => L.T("Risk: Orta"),
+        _ => L.T("Risk: Yüksek"),
     };
     public StatusLevel RiskLevel => Item.Risk switch
     {
@@ -90,15 +91,15 @@ public sealed partial class MaintenanceViewModel : PageViewModel
         var recs = _analysis.GetRecommendations();
         Cards = recs.Select(r => new RecommendationCard(r)).ToList();
         HasNoCards = Cards.Count == 0 && _analysis.LastScan is not null;
-        Summary = IsScanning ? "Sistem taranıyor…" :
+        Summary = IsScanning ? L.T("Sistem taranıyor…") :
             _analysis.LastScan is { } at
-                ? (recs.Count == 0 ? "Şu an önerilecek bakım yok." : $"{recs.Count} öneri, önceliğe göre sıralı.") + $" Son tarama: {at:dd.MM HH:mm}"
-                : "Henüz taranmadı.";
-        Events = _analysis.RecentEvents(8).Select(e => new MaintenanceEventRow(e.At.ToString("dd.MM HH:mm"),
+                ? (recs.Count == 0 ? L.T("Şu an önerilecek bakım yok.") : L.F($"{recs.Count} öneri, önceliğe göre sıralı.")) + L.F($" Son tarama: {at:dd.MM HH:mm}")
+                : L.T("Henüz taranmadı.");
+        Events = _analysis.RecentEvents(8).Select(e => new MaintenanceEventRow(e.At.ToString(L.T("dd.MM HH:mm")),
             (e.Action switch
             {
-                MaintenanceActionKind.CleanTemp => $"Geçici dosyalar: {e.Items:N0} dosya, {Format.Bytes(e.Bytes)} açıldı",
-                MaintenanceActionKind.EmptyRecycleBin => $"Geri Dönüşüm Kutusu: {e.Items:N0} öğe, {Format.Bytes(e.Bytes)} açıldı",
+                MaintenanceActionKind.CleanTemp => L.F($"Geçici dosyalar: {e.Items:N0} dosya, {Format.Bytes(e.Bytes)} açıldı"),
+                MaintenanceActionKind.EmptyRecycleBin => L.F($"Geri Dönüşüm Kutusu: {e.Items:N0} öğe, {Format.Bytes(e.Bytes)} açıldı"),
                 _ => e.Action.ToString(),
             }) + (string.IsNullOrEmpty(e.Detail) ? "" : $" ({e.Detail})"))).ToList();
         HasEvents = Events.Count > 0;
@@ -135,7 +136,7 @@ public sealed partial class MaintenanceViewModel : PageViewModel
         // Yalnızca Windows Ayarlar sayfaları açılır; hiçbir ayar değiştirilmez.
         if (uri is null || !uri.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase)) return;
         try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); }
-        catch (Exception ex) { StatusMessage = "Ayarlar açılamadı: " + ex.Message; }
+        catch (Exception ex) { StatusMessage = L.T("Ayarlar açılamadı: ") + ex.Message; }
     }
 
     private async Task CleanTempAsync()
@@ -144,26 +145,28 @@ public sealed partial class MaintenanceViewModel : PageViewModel
         var days = _settings.Current.Maintenance.TempMinAgeDays;
         var confirm = await new WpfUiMessageBox
         {
-            Title = "Geçici dosyaları temizle",
-            Content = $"Geçici klasörünüzdeki (%TEMP%) {days} günden eski " +
-                      (c is null ? "dosyalar" : $"{c.TempFiles:N0} dosya (yaklaşık {Format.Bytes(c.TempBytes)})") + " silinecek.\n\n" +
+            Title = L.T("Geçici dosyaları temizle"),
+            Content = (c is null
+                          ? L.F($"Geçici klasörünüzdeki (%TEMP%) {days} günden eski dosyalar silinecek.")
+                          : L.F($"Geçici klasörünüzdeki (%TEMP%) {days} günden eski {c.TempFiles:N0} dosya (yaklaşık {Format.Bytes(c.TempBytes)}) silinecek.")) +
+                      "\n\n" + L.T(
                       "• Şu an kullanımda olan dosyalar atlanır.\n" +
                       "• Windows klasörlerine, programlara ve belgelerinize dokunulmaz.\n" +
-                      "• Silinen dosyalar Geri Dönüşüm Kutusu'na gitmez.\n\nDevam edilsin mi?",
-            PrimaryButtonText = "Temizle",
-            CloseButtonText = "Vazgeç",
+                      "• Silinen dosyalar Geri Dönüşüm Kutusu'na gitmez.\n\nDevam edilsin mi?"),
+            PrimaryButtonText = L.T("Temizle"),
+            CloseButtonText = L.T("Vazgeç"),
             MaxWidth = 560,
         }.ShowDialogAsync();
         if (confirm != WpfUiMessageBoxResult.Primary) return;
 
         IsBusy = true;
-        StatusMessage = "Geçici dosyalar temizleniyor…";
+        StatusMessage = L.T("Geçici dosyalar temizleniyor…");
         try
         {
             var res = await _analysis.CleanTempAsync();
-            StatusMessage = res.Error ?? $"{res.DeletedFiles:N0} dosya silindi, {Format.Bytes(res.FreedBytes)} yer açıldı." +
-                (res.SkippedFiles > 0 ? $" {res.SkippedFiles:N0} dosya kullanımda veya korumalı olduğu için atlandı." : "");
-            _toast.ShowInfo("Geçici dosyalar temizlendi", StatusMessage);
+            StatusMessage = res.Error ?? L.F($"{res.DeletedFiles:N0} dosya silindi, {Format.Bytes(res.FreedBytes)} yer açıldı.") +
+                (res.SkippedFiles > 0 ? L.F($" {res.SkippedFiles:N0} dosya kullanımda veya korumalı olduğu için atlandı.") : "");
+            _toast.ShowInfo(L.T("Geçici dosyalar temizlendi"), StatusMessage);
         }
         finally { IsBusy = false; }
     }
@@ -173,29 +176,31 @@ public sealed partial class MaintenanceViewModel : PageViewModel
         var c = _analysis.Facts.Cleanup;
         var confirm = await new WpfUiMessageBox
         {
-            Title = "Geri Dönüşüm Kutusu'nu boşalt",
-            Content = (c is null ? "Geri Dönüşüm Kutusu'ndaki tüm öğeler" : $"Geri Dönüşüm Kutusu'ndaki {c.RecycleBinItems:N0} öğe ({Format.Bytes(c.RecycleBinBytes)})") +
-                      " KALICI OLARAK silinecek. Bu işlem geri alınamaz.\n\nEmin değilseniz önce Geri Dönüşüm Kutusu'nu açıp içine bakın.",
-            PrimaryButtonText = "Kalıcı olarak boşalt",
-            SecondaryButtonText = "Önce içine bak",
-            CloseButtonText = "Vazgeç",
+            Title = L.T("Geri Dönüşüm Kutusu'nu boşalt"),
+            Content = (c is null
+                              ? L.T("Geri Dönüşüm Kutusu'ndaki tüm öğeler KALICI OLARAK silinecek.")
+                              : L.F($"Geri Dönüşüm Kutusu'ndaki {c.RecycleBinItems:N0} öğe ({Format.Bytes(c.RecycleBinBytes)}) KALICI OLARAK silinecek.")) +
+                      " " + L.T("Bu işlem geri alınamaz.\n\nEmin değilseniz önce Geri Dönüşüm Kutusu'nu açıp içine bakın."),
+            PrimaryButtonText = L.T("Kalıcı olarak boşalt"),
+            SecondaryButtonText = L.T("Önce içine bak"),
+            CloseButtonText = L.T("Vazgeç"),
             MaxWidth = 560,
         }.ShowDialogAsync();
         if (confirm == WpfUiMessageBoxResult.Secondary)
         {
             try { Process.Start(new ProcessStartInfo("explorer.exe", "shell:RecycleBinFolder") { UseShellExecute = true }); }
-            catch (Exception ex) { StatusMessage = "Geri Dönüşüm Kutusu açılamadı: " + ex.Message; }
+            catch (Exception ex) { StatusMessage = L.T("Geri Dönüşüm Kutusu açılamadı: ") + ex.Message; }
             return;
         }
         if (confirm != WpfUiMessageBoxResult.Primary) return;
 
         IsBusy = true;
-        StatusMessage = "Geri Dönüşüm Kutusu boşaltılıyor…";
+        StatusMessage = L.T("Geri Dönüşüm Kutusu boşaltılıyor…");
         try
         {
             var res = await _analysis.EmptyRecycleBinAsync();
-            StatusMessage = res.Error ?? $"Geri Dönüşüm Kutusu boşaltıldı: {res.DeletedFiles:N0} öğe, {Format.Bytes(res.FreedBytes)} yer açıldı.";
-            _toast.ShowInfo("Geri Dönüşüm Kutusu boşaltıldı", StatusMessage);
+            StatusMessage = res.Error ?? L.F($"Geri Dönüşüm Kutusu boşaltıldı: {res.DeletedFiles:N0} öğe, {Format.Bytes(res.FreedBytes)} yer açıldı.");
+            _toast.ShowInfo(L.T("Geri Dönüşüm Kutusu boşaltıldı"), StatusMessage);
         }
         finally { IsBusy = false; }
     }

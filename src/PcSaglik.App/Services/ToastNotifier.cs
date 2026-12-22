@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Toolkit.Uwp.Notifications;
@@ -78,17 +80,17 @@ public sealed class ToastNotifier(ILogger<ToastNotifier> log)
             switch (r.Kind)
             {
                 case ReminderKind.Break:
-                    b.AddButton(Btn("Molaya başla", "break")).AddButton(Btn("10 dk ertele", "snooze")).AddButton(Btn("Atla", "skip"));
+                    b.AddButton(Btn(L.T("Molaya başla"), "break")).AddButton(Btn(L.T("10 dk ertele"), "snooze")).AddButton(Btn(L.T("Atla"), "skip"));
                     break;
                 case ReminderKind.Night:
-                    b.AddButton(new ToastButton().SetContent("Gece ışığı ayarları").SetProtocolActivation(new Uri("ms-settings:nightlight")))
-                     .AddButton(Btn("Ertele", "snooze"));
+                    b.AddButton(new ToastButton().SetContent(L.T("Gece ışığı ayarları")).SetProtocolActivation(new Uri("ms-settings:nightlight")))
+                     .AddButton(Btn(L.T("Ertele"), "snooze"));
                     break;
                 case ReminderKind.Water:
-                    b.AddButton(Btn("İçtim", "done")).AddButton(Btn("Ertele", "snooze"));
+                    b.AddButton(Btn(L.T("İçtim"), "done")).AddButton(Btn(L.T("Ertele"), "snooze"));
                     break;
                 default:
-                    b.AddButton(Btn("Yaptım", "done")).AddButton(Btn("Ertele", "snooze")).AddButton(Btn("Atla", "skip"));
+                    b.AddButton(Btn(L.T("Yaptım"), "done")).AddButton(Btn(L.T("Ertele"), "snooze")).AddButton(Btn(L.T("Atla"), "skip"));
                     break;
             }
 
@@ -127,7 +129,7 @@ public sealed class ToastNotifier(ILogger<ToastNotifier> log)
             if (page is not null) b.AddArgument("page", page);
             if (page is not null && openButton is not null)
                 b.AddButton(new ToastButton().SetContent(openButton).AddArgument("action", "open").AddArgument("page", page).SetBackgroundActivation())
-                 .AddButton(new ToastButton().SetContent("Kapat").SetDismissActivation());
+                 .AddButton(new ToastButton().SetContent(L.T("Kapat")).SetDismissActivation());
             b.Show(toast => toast.ExpirationTime = DateTimeOffset.Now.AddHours(page is null ? 1 : 12));
             return true;
         }

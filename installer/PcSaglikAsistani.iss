@@ -37,7 +37,37 @@ MinVersion=10.0.19041
 CloseApplications=no
 
 [Languages]
+; Windows'un dili listede yoksa ilk sıradaki (İngilizce) kullanılır. Inno Setup'ta Çince ve Hintçe resmî çeviri yoktur;
+; uygulamanın kendisi bu dillerde de açılır.
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "arabic"; MessagesFile: "compiler:Languages\Arabic.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+
+[CustomMessages]
+english.DeleteData=Also delete your settings, measurement history and usage reports?
+english.KeepData=If you choose No, the app continues where you left off when you install it again.
+turkish.DeleteData=Ayarlarınız, ölçüm geçmişiniz ve kullanım raporlarınız da silinsin mi?
+turkish.KeepData=Hayır derseniz uygulamayı yeniden kurduğunuzda kaldığınız yerden devam eder.
+spanish.DeleteData=¿Eliminar también tu configuración, el historial de mediciones y los informes de uso?
+spanish.KeepData=Si eliges No, la aplicación continuará donde la dejaste cuando la vuelvas a instalar.
+arabic.DeleteData=هل تريد أيضًا حذف إعداداتك وسجل القياسات وتقارير الاستخدام؟
+arabic.KeepData=إذا اخترت "لا"، سيتابع التطبيق من حيث توقفت عند تثبيته مجددًا.
+french.DeleteData=Supprimer aussi vos paramètres, l'historique des mesures et les rapports d'utilisation ?
+french.KeepData=Si vous choisissez Non, l'application reprendra où vous en étiez lors d'une nouvelle installation.
+brazilianportuguese.DeleteData=Excluir também suas configurações, o histórico de medições e os relatórios de uso?
+brazilianportuguese.KeepData=Se escolher Não, o aplicativo continuará de onde parou quando for instalado novamente.
+russian.DeleteData=Удалить также настройки, историю измерений и отчёты об использовании?
+russian.KeepData=Если выбрать «Нет», после повторной установки приложение продолжит с того же места.
+german.DeleteData=Auch Ihre Einstellungen, den Messverlauf und die Nutzungsberichte löschen?
+german.KeepData=Bei „Nein“ macht die App nach einer Neuinstallation dort weiter, wo Sie aufgehört haben.
+japanese.DeleteData=設定、測定履歴、使用レポートも削除しますか？
+japanese.KeepData=「いいえ」を選ぶと、再インストール時に続きから使えます。
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -78,8 +108,7 @@ begin
   begin
     DataDir := ExpandConstant('{localappdata}\PcSaglikAsistani');
     if DirExists(DataDir) and (not UninstallSilent) then
-      if MsgBox('Ayarlarınız, ölçüm geçmişiniz ve kullanım raporlarınız da silinsin mi?' + #13#10#13#10 + DataDir + #13#10#13#10 +
-                'Hayır derseniz uygulamayı yeniden kurduğunuzda kaldığınız yerden devam eder.',
+      if MsgBox(CustomMessage('DeleteData') + #13#10#13#10 + DataDir + #13#10#13#10 + CustomMessage('KeepData'),
                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
         DelTree(DataDir, True, True, True);
   end;

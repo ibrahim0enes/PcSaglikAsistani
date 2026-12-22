@@ -1,12 +1,15 @@
 # PC Sağlık Asistanı
 
-Bilgisayarı verimli ve sağlıklı kullanmaya yardım eden, sistem tepsisinde hafifçe çalışan bir Windows 10/11 uygulaması.
-Arayüz Türkçedir. **Tüm veriler bu bilgisayarda kalır, internete hiçbir veri gönderilmez.**
+**[English](README.en.md)**
 
-> Durum: **Aşama 4 tamam (sürüm 1.0.0).** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli
+Bilgisayarı verimli ve sağlıklı kullanmaya yardım eden, sistem tepsisinde hafifçe çalışan bir Windows 10/11 uygulaması.
+Arayüz 11 dildedir: Türkçe, English, 简体中文, हिन्दी, Español, العربية, Français, Português (Brasil), Русский, Deutsch, 日本語
+(bkz. [Diller](#diller)). **Tüm veriler bu bilgisayarda kalır, internete hiçbir veri gönderilmez.**
+
+> Durum: **sürüm 1.0.0.** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli
 > otomatik kapatma, "Neden?" açıklamalı Sistem Sağlığı ve 24 saat / 7 gün grafikleri, Sağlık Skoru, onaylı tek tık işlemli
 > Bakım ekranı, uygulama bazlı kullanım raporları (kategoriler, hedef/sınırlar, haftalık özet), tüm eşiklerin düzenlenebildiği
-> Ayarlar ekranı ve kurulum dosyası.
+> Ayarlar ekranı, "İş bitince uyut", 11 dil ve kurulum dosyası.
 
 ## İndir
 
@@ -48,12 +51,13 @@ Komut satırı bayrakları:
 dotnet test --project tests/PcSaglik.Core.Tests
 ```
 
-97 birim testi; ergonomi motorunu (mola algılama, rahatsız etmeme, erteleme, uzun kullanım kademeleri, uyku dönüşü),
+203 birim testi; ergonomi motorunu (mola algılama, rahatsız etmeme, erteleme, uzun kullanım kademeleri, uyku dönüşü),
 otomatik kapatma motorunu (eşik ortalamaları, engeller, gece aralığı, iptal/erteleme/duraklatma, tek seferlik uygulama,
 uyku dönüşü, test modu), bakım önerilerini (her kural, öncelik sırası, risk seviyeleri, eksik veri), "Neden?" açıklamalarını,
 Sağlık Skorunu (disk/pil/güncelleme dahil), dakikalık özetleri, ayar doğrulamasını, kullanım raporlarını (dönemler,
-karşılaştırma, zaman çizelgesi, hedef/sınır günleri, öne çıkanlar), sınır/hedef uyarılarını, haftalık özet zamanlamasını
-ve grafik verisinin doldurulmasını kapsar.
+karşılaştırma, zaman çizelgesi, hedef/sınır günleri, öne çıkanlar), sınır/hedef uyarılarını, haftalık özet zamanlamasını,
+grafik verisinin doldurulmasını, "İş bitince uyut" kararlarını ve çevirileri (eksik/fazla metin, yer tutucular, çoğul biçimler)
+kapsar.
 
 ### Aşama 1'i elle test etme
 
@@ -216,6 +220,45 @@ Varsayılan Pazartesi 10:00'dan sonraki ilk kullanımda bir kez; bilgisayar o g�
 6. **Ayarlar:** eşikleri değiştirin (ör. Bellek: Dikkat → %50) → Kaydet. Genel Bakış'taki renkler ve Sağlık Skoru hemen değişir.
    "Varsayılanlara dön" uygulama-kategori eşleştirmelerinizi korur.
 
+## İş bitince uyut (Aşama 5)
+
+Yapay zeka ajanı, render, büyük indirme ya da uzun bir betik başlatıp yatarsın; iş 2 saatte biter ama bilgisayar sabaha kadar
+boşuna açık kalır. "İş bitince uyut" bu boşluğu kapatır: **işi sen seçersin**, iş sürerken bilgisayar uyumaz, iş bitince
+güvenli akışla uyur ya da kapanır, döndüğünde de "gece ne oldu" özetini görürsün.
+
+**Başlatma:** tepsi menüsü → "İş bitince uyut…" veya Genel Bakış'taki kart. Pencere, şu an iş yapan uygulamaları ölçüp listeler
+(yapay zeka araçları başta: Claude Code, Codex, Ollama, LM Studio, llama.cpp…; render, indirme, derleme, betik). Üç izleme yolu:
+
+| Yol | İş ne zaman bitmiş sayılır? |
+|---|---|
+| Bir uygulama (ve tüm alt işlemleri) | **Sessizleşince:** işlemci (tek çekirdek %5), dosya/ağ (5 KB/sn) ve ekran kartı (%10, CUDA dahil) 1 dk ortalaması eşiklerin altında 10 dk kalınca. **veya Kapanınca.** Her iki modda uygulama kapanırsa iş biter. |
+| Bir klasör | Klasöre (alt klasörler dahil) 10 dk hiçbir dosya yazılmayınca (render çıktısı, indirme klasörü). |
+| Tüm sistem | Otomatik kapatmanın CPU/disk/ağ/GPU eşikleri 10 dk boyunca altında kalınca. |
+
+- **Uygulama kökü:** listede tek tek işlemler değil işler görünür. Terminal → pwsh → claude → bash → dotnet zincirinde iş
+  "Claude Code"dur; ajanın başlattığı tüm alt işlemler (sonradan başlayanlar dahil) aynı işe sayılır.
+- **Uyanık tutma:** izleme sürerken Windows'a "sistem gerekli" denir (`SetThreadExecutionState`); ekran kapanabilir ama bilgisayar
+  uyumaz. Bu süre boyunca normal otomatik kapatma da (uyku engelleme isteklerine uyduğu için) bekler. İş bitince bırakılır.
+- **Güvenli bitiş:** iş bittiğinde otomatik kapatmanın uyarı penceresi açılır (varsayılan 120 sn geri sayım, açık belge uyarısı,
+  İptal / Ertele / Şimdi uygula). Hiçbir zaman zorla kapatılmaz. **Son 3 dk içinde girdi varsa** uyarı 5 dk sürer (Ayarlar'dan
+  2–30 dk) ve yazdığın pencereden odağı çalmaz; kullanıyorsan İptal'e basman yeter. Girdi varken tamamen vazgeçilmez, çünkü bazı
+  programlar yazılımla fare olayı üretip Windows'a "kullanıcı başında" dedirtir. O sırada tam ekran oyun/sunum/toplantı
+  sürüyorsa uyarı ertelenir ve erteleme süresi dolunca yeniden bakılır. Geri sayım sırasında bilgisayar başka nedenle uyuyup uyandıysa uyanır uyanmaz tekrar uyutulmaz.
+- **Deneme modu:** pencerede işaretlenirse her şey gösterilir ama hiçbir şey uyutulmaz/kapatılmaz.
+- **Sabah özeti:** döndüğünde (ilk girdi) bildirim: işin bitiş saati, bilgisayarın ne kadar uyuduğu (izleme turlarındaki gerçek
+  boşluktan ölçülür) ve tahmini tasarruf (kWh; Ayarlar'da elektrik birim fiyatı girildiyse TL). Boşta tüketim varsayılan
+  olarak masaüstü 70 W / dizüstü 15 W kabul edilir; Ayarlar'dan değiştirilebilir. Her iş `job_runs` tablosuna yazılır.
+
+### Aşama 5'i elle test etme (deneme modunda)
+
+1. Bir terminalde uzun bir iş başlatın, ör. `pwsh -c "1..60 | % { Start-Sleep 5; Get-ChildItem C:\Windows -Recurse -EA 0 | Out-Null }"`.
+2. Tepsi → "İş bitince uyut…" → listede `pwsh` (veya kendi aracınız) görünür → **Deneme modu**'nu işaretleyin → İzlemeyi başlat.
+   Genel Bakış kartında "Çalışıyor • işlemci %…" yazar.
+3. Hızlı deneme için Ayarlar → İş bitince uyut → Sessizlik süresi 2 dk. İş bitince (veya terminali kapatınca) ~2–3 dk içinde
+   uyarı penceresi "TEST MODU" etiketiyle açılır: son 3 dk klavye/fareye dokunduysanız 5 dk, dokunmadıysanız 120 sn sayar.
+4. "Şimdi uygula" → "Deneme: hiçbir şey kapatılmadı" bildirimi. En az 5 dk sonra fareyi oynatınca deneme özeti
+   ("… uyusaydı tahmini tasarruf … olurdu") gelir.
+
 ## Gelişmiş sensörler (CPU sıcaklığı, fanlar)
 
 CPU sıcaklığı ve fan hızları donanıma doğrudan erişim gerektirir; Windows bunu yalnızca yönetici iznine açar.
@@ -236,6 +279,22 @@ olması gerekir (resmi sitesi: pawnio.eu). Uygulama sürücüyü kendisi indirme
 PawnIO yoksa, yönetici modunda yaklaşık bir değer için ACPI termal bölgesi denenir. GPU sıcaklığı (NVIDIA/AMD) yönetici izni
 gerektirmez.
 
+## Diller
+
+**Ayarlar → Genel → Dil**. Varsayılan "Windows'un dilini kullan"dır; Windows'un dili listede yoksa İngilizce açılır. Kaydet'e
+basınca pencere ve tepsi menüsü hemen yeni dile geçer; uygulama yeniden başlamaz, süren izleme ve sayaçlar kesilmez.
+
+- Kaynak dil Türkçedir: koddaki Türkçe metin aynı zamanda çeviri anahtarıdır (`L.T("…")`, `L.F($"…")`, XAML'de `{l:T '…'}`).
+- Çeviriler `src/PcSaglik.Core/Localization/Strings/<kod>.json` dosyalarındadır. Çevirisi olmayan metin Türkçe gösterilir.
+- Çoğul biçimler metnin içinde yazılır: `{0|file|files}` (Rusça 3, Arapça 4 biçim; Çince ve Japoncada gerekmez).
+- Aynı kelimenin iki anlamı `##` ile ayrılır: `Kapat##bilgisayar`. Ek hiçbir zaman ekranda görünmez.
+- Arapçada pencereler sağdan sola dizilir; grafikler ve ölçü birimleri soldan sağa kalır.
+- Geçmişe yazılmış olay açıklamaları yazıldıkları dilde kalır. Günlük dosyaları her zaman Türkçedir.
+- Çeviriler ana dili konuşan biri tarafından gözden geçirilmedi; düzeltme önerileri ilgili JSON dosyasına yapılabilir.
+
+**Yeni dil eklemek:** `en.json`'u `<kod>.json` olarak kopyalayıp değerleri çevirin, `L.cs` içindeki `Languages` listesine bir satır
+ekleyin, testleri çalıştırın. Testler eksik metni, bozuk yer tutucuyu ve yanlış çoğul sayısını gösterir.
+
 ## Veri ve gizlilik
 
 | Dosya | Konum |
@@ -251,7 +310,11 @@ gerektirmez.
   Windows Update API'sinden, başlangıç uygulamaları kayıt defterinden **okunarak** alınır. Hiçbir şey internete gönderilmez.
 - Mikrofon için yalnızca Windows'un "şu an kullanımda mı" kaydı okunur (toplantı algılama); ses kaydedilmez.
 - Ses çalıyor mu? sorusu için yalnızca çıkış aygıtlarının anlık seviyesi (0–1) okunur; ses içeriği okunmaz.
-- Dakikalık ölçüm özetleri 7 gün, uygulama kullanımı 90 gün; hatırlatma, mola, kapatma ve bakım olayları 180 gün saklanır.
+- "İş bitince uyut" yalnızca seçilen işlemlerin işlemci süresini, G/Ç bayt sayaçlarını ve ekran kartı kullanımını okur; komut
+  satırı, dosya adları veya içerik okunmaz/kaydedilmez. Klasör izlemede yalnızca "son değişiklik zamanı" tutulur.
+- Dakikalık ölçüm özetleri 7 gün, uygulama kullanımı 90 gün; hatırlatma, mola, kapatma, bakım olayları ve iş kayıtları 180 gün saklanır.
+- Yalnızca Debug derlemesinde `PCSAGLIK_DATA_DIR` ortam değişkeni veri klasörünü değiştirir. Test araçları bunu **mutlaka** kullanmalıdır;
+  yoksa kurulu uygulamanın veritabanına yazabilirler.
 - Bozuk ayar dosyası `settings.json.bozuk-<tarih>.json` olarak yedeklenir ve varsayılanlarla devam edilir.
 
 ## Ölçülen kaynak kullanımı (Debug derlemesi)
@@ -280,7 +343,7 @@ sonra çöp toplayıcı bir kez "agresif" modda çalıştırılarak bellek işle
 src/
   PcSaglik.Core      Saf iş mantığı (Windows'a bağımlı değil, test edilir): ayarlar, ergonomi motoru, sağlık skoru, özetleme,
                      otomatik kapatma motoru, bakım önerileri, "Neden?" açıklamaları, işlem kataloğu, kullanım raporu
-                     oluşturucu, sınır/hedef uyarıları, haftalık özet, uygulama kategorileri
+                     oluşturucu, sınır/hedef uyarıları, haftalık özet, uygulama kategorileri, çeviriler (`Localization`)
   PcSaglik.Platform  Windows uygulamaları: P/Invoke, PDH sayaçları, LibreHardwareMonitor, etkinlik, zamanlanmış görev,
                      güç işlemleri, işlem örnekleyici, sistem bilgisi okuyucu (WMI, pil raporu, Windows Update), güvenli temizlik,
                      ön plandaki uygulama (yalnızca işlem adı)
@@ -299,6 +362,9 @@ tests/
 - **Kullanım** (`UsageService`): izleme döngüsünün her turunda ön plandaki uygulamaya etkin saniyeleri ekler, dakikada bir
   `app_usage` tablosuna yazar, 30 sn'de bir sınır/hedefleri, 5 dk'da bir haftalık özeti denetler. Raporu saf
   `UsageReportBuilder` (Core) üretir.
+- **İş bitince uyut** (`JobWatchService`): izleme turlarında seçilen işlem ağacını (`ProcessGroupSampler`, Toolhelp32 +
+  `GetProcessTimes`/`GetProcessIoCounters`, tüm GPU motorları) veya klasörü örnekler; kararı saf `JobWatchEngine`'e (Core)
+  bırakır. Bitince otomatik kapatmanın uyarı penceresini ve `PowerActions`'ı kullanır; özet ve tasarrufu `JobSummary` (Core) hesaplar.
 - **Sistem analizi** (`SystemAnalysisService`): yavaş değişen bilgileri arka planda toplar (`SystemFacts`), Sağlık Skoruna verir
   ve önerileri saf `MaintenanceAdvisor`'a (Core) ürettirir.
 - **Bildirimler:** Basit hatırlatmalar Windows toast bildirimidir. Uzun kullanım uyarıları (olası sonuçlar + esneme rehberi)
@@ -336,7 +402,8 @@ dotnet publish src/PcSaglik.App -c Release -r win-x64 --self-contained -p:Publis
 
 **Kurulum dosyası** (`installer/PcSaglikAsistani.iss`):
 - **Yönetici izni istemez**; kullanıcının kendi klasörüne (`%LOCALAPPDATA%\Programs\PcSaglikAsistani`) kurar, Başlat menüsü
-  kısayolu ekler (masaüstü kısayolu isteğe bağlı). Türkçe sihirbaz, Windows 10 2004+ x64.
+  kısayolu ekler (masaüstü kısayolu isteğe bağlı). Sihirbaz Windows'un dilinde açılır (Çince ve Hintçede İngilizce),
+  Windows 10 2004+ x64.
 - Güncellemede çalışan sürüm `--exit` ile **temiz** kapatılır (veriler yazılır); zorla sonlandırılmaz.
 - Kaldırırken `--uninstall` çalışır: Windows ile başlama ve bildirim kaydı silinir. Gelişmiş sensörler açıldıysa yönetici
   görevi de silinir; bu yalnızca o durumda UAC onayı ister.

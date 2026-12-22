@@ -121,6 +121,7 @@ public sealed class HistoryRepository(Database db)
             DELETE FROM maintenance_events WHERE ts < $e;
             DELETE FROM app_usage WHERE ts < $u;
             DELETE FROM usage_alerts WHERE ts < $u;
+            DELETE FROM job_runs WHERE started < $e;
             """;
         cmd.Parameters.AddWithValue("$u", Database.ToUnix(DateTime.Now.AddDays(-usageRetentionDays)));
         cmd.Parameters.AddWithValue("$m", Database.ToUnix(DateTime.Now.AddDays(-minuteRetentionDays)));
@@ -368,6 +369,64 @@ public sealed class HistoryRepository(Database db)
         cmd.ExecuteNonQuery();
     }
 
+    // ---------------- Aşama 5: iş bitince uyut ----------------
+
+    public long AddJobRun(JobRunRecord r)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO job_runs(started, finished, name, mode, outcome, action, simulated, off_seconds, saved_kwh, reason)
+            VALUES ($s, $f, $n, $m, $o, $a, $sim, $off, $kwh, $r);
+            SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("$s", Database.ToUnix(r.Started));
+        cmd.Parameters.AddWithValue("$f", r.Finished is { } f ? Database.ToUnix(f) : DBNull.Value);
+        cmd.Parameters.AddWithValue("$n", r.Name);
+        cmd.Parameters.AddWithValue("$m", r.Mode.ToString());
+        cmd.Parameters.AddWithValue("$o", r.Outcome.ToString());
+        cmd.Parameters.AddWithValue("$a", (object?)r.Action?.ToString() ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$sim", r.Simulated ? 1 : 0);
+        cmd.Parameters.AddWithValue("$off", r.OffSeconds is { } o ? o : DBNull.Value);
+        cmd.Parameters.AddWithValue("$kwh", r.SavedKWh is { } k ? k : DBNull.Value);
+        cmd.Parameters.AddWithValue("$r", (object?)r.Reason ?? DBNull.Value);
+        return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
+    /// <summary>Kullanıcı döndüğünde: uyku/kapalı süresi ve tahmini tasarruf.</summary>
+    public void SetJobRunSavings(long id, long offSeconds, double savedKWh)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "UPDATE job_runs SET off_seconds = $o, saved_kwh = $k WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$o", offSeconds);
+        cmd.Parameters.AddWithValue("$k", savedKWh);
+        cmd.Parameters.AddWithValue("$id", id);
+        cmd.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<JobRunRecord> RecentJobRuns(int limit)
+    {
+        using var c = db.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT started, finished, name, mode, outcome, action, simulated, off_seconds, saved_kwh, reason
+            FROM job_runs ORDER BY started DESC, id DESC LIMIT $n;
+            """;
+        cmd.Parameters.AddWithValue("$n", limit);
+        using var r = cmd.ExecuteReader();
+        var list = new List<JobRunRecord>();
+        while (r.Read())
+        {
+            if (!Enum.TryParse<JobFinishMode>(r.GetString(3), out var mode) || !Enum.TryParse<JobOutcomeKind>(r.GetString(4), out var outcome)) continue;
+            PowerAction? action = !r.IsDBNull(5) && Enum.TryParse<PowerAction>(r.GetString(5), out var a) ? a : null;
+            list.Add(new JobRunRecord(Database.FromUnix(r.GetInt64(0)), r.IsDBNull(1) ? null : Database.FromUnix(r.GetInt64(1)),
+                r.GetString(2), mode, outcome, action, r.GetInt64(6) != 0, r.IsDBNull(7) ? null : r.GetInt64(7),
+                r.IsDBNull(8) ? null : r.GetDouble(8), r.IsDBNull(9) ? null : r.GetString(9)));
+        }
+        return list;
+    }
+
     /// <summary>Kullanıcı isteğiyle tüm uygulama kullanım geçmişini siler (ekran süresi, molalar ve ölçümler korunur).</summary>
     public void DeleteAppUsageHistory()
     {
@@ -404,4 +463,33 @@ public sealed class HistoryRepository(Database db)
 public sealed record MaintenanceEventRecord(DateTime At, MaintenanceActionKind Action, long Items, long Bytes, string? Detail);
 
 /// <summary>Kaydedilmiş bir otomatik kapatma olayı.</summary>
+/// <summary>"İş bitince uyut" sonucu.</summary>
+public enum JobOutcomeKind
+{
+    /// <summary>Güç işlemi uygulandı.</summary>
+    Executed,
+    /// <summary>Deneme modu: hiçbir şey kapatılmadı.</summary>
+    Simulated,
+    /// <summary>İş bittiğinde kullanıcı başındaydı: yalnızca bildirildi.</summary>
+    NotifiedOnly,
+    /// <summary>Uyarı penceresinde iptal edildi.</summary>
+    Cancelled,
+    /// <summary>Kullanıcı izlemeyi durdurdu.</summary>
+    Stopped,
+    /// <summary>Güç işlemi uygulanamadı.</summary>
+    Failed,
+}
+
+public sealed record JobRunRecord(
+    DateTime Started,
+    DateTime? Finished,
+    string Name,
+    JobFinishMode Mode,
+    JobOutcomeKind Outcome,
+    PowerAction? Action,
+    bool Simulated,
+    long? OffSeconds = null,
+    double? SavedKWh = null,
+    string? Reason = null);
+
 public sealed record PowerEventRecord(DateTime At, PowerEventKind Kind, PowerAction? Action, bool TestMode, string? Reason);

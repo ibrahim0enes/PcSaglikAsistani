@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PcSaglik.App.Services;
@@ -48,7 +50,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
     private int _trendVersion;
     private bool _disposedTrends;
 
-    public static IReadOnlyList<string> SortOptions { get; } = ["İşlemci", "Bellek", "Okuma/yazma", "Ekran kartı"];
+    public static IReadOnlyList<string> SortOptions => [L.T("İşlemci"), L.T("Bellek"), L.T("Okuma/yazma"), L.T("Ekran kartı")];
 
     public SystemHealthViewModel(MonitoringService monitor, SettingsService settings, SystemAnalysisService analysis,
         HistoryRepository? history, Func<IReadOnlyDictionary<int, double>>? gpuByPid, Action<string> navigate) : base(monitor)
@@ -59,18 +61,18 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
         _navigate = navigate;
         _sampler = new ProcessSampler(gpuByPid);
         SensorMode = Elevation.IsElevated
-            ? SensorEnvironment.IsPawnIoInstalled ? "Gelişmiş sensörler etkin (yönetici modu, PawnIO kurulu)" : "Yönetici modu etkin, ancak PawnIO sürücüsü kurulu değil"
-            : "Normal mod (yönetici izni yok). CPU sıcaklığı ve fanlar için Ayarlar → Gelişmiş sensörler.";
+            ? SensorEnvironment.IsPawnIoInstalled ? L.T("Gelişmiş sensörler etkin (yönetici modu, PawnIO kurulu)") : L.T("Yönetici modu etkin, ancak PawnIO sürücüsü kurulu değil")
+            : L.T("Normal mod (yönetici izni yok). CPU sıcaklığı ve fanlar için Ayarlar → Gelişmiş sensörler.");
         Rows =
         [
-            new(MetricExplainer.Cpu, "CPU kullanımı"),
-            new(MetricExplainer.Ram, "Bellek (RAM)"),
-            new(MetricExplainer.Gpu, "GPU kullanımı (3D)"),
-            new(MetricExplainer.CpuTemp, "CPU sıcaklığı"),
-            new(MetricExplainer.GpuTemp, "GPU sıcaklığı"),
-            new(MetricExplainer.Disk, "Disk etkinliği"),
-            new(MetricExplainer.Net, "Ağ"),
-            new(MetricExplainer.Uptime, "Çalışma süresi"),
+            new(MetricExplainer.Cpu, L.T("CPU kullanımı")),
+            new(MetricExplainer.Ram, L.T("Bellek (RAM)")),
+            new(MetricExplainer.Gpu, L.T("GPU kullanımı (3D)")),
+            new(MetricExplainer.CpuTemp, L.T("CPU sıcaklığı")),
+            new(MetricExplainer.GpuTemp, L.T("GPU sıcaklığı")),
+            new(MetricExplainer.Disk, L.T("Disk etkinliği")),
+            new(MetricExplainer.Net, L.T("Ağ")),
+            new(MetricExplainer.Uptime, L.T("Çalışma süresi")),
         ];
         _analysis.Changed += OnAnalysisChanged;
         _processes = _sampler.Sample(); // ilk örnek (oranlar bir sonraki turda)
@@ -88,8 +90,8 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
     [ObservableProperty] public partial IReadOnlyList<DriveRow> Drives { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<FanReading> Fans { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<ProcessRow> Processes { get; set; } = [];
-    [ObservableProperty] public partial string ProcessNote { get; set; } = "Ölçülüyor…";
-    [ObservableProperty] public partial string SelectedSort { get; set; } = "İşlemci";
+    [ObservableProperty] public partial string ProcessNote { get; set; } = L.T("Ölçülüyor…");
+    [ObservableProperty] public partial string SelectedSort { get; set; } = L.T("İşlemci");
     [ObservableProperty] public partial IReadOnlyList<InfoRow> Hardware { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<InfoRow> Trends { get; set; } = [];
     [ObservableProperty] public partial string ScanStatus { get; set; } = "";
@@ -138,18 +140,18 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
             if (_disposedTrends || version != _trendVersion || task.Exception is not null) return;
             var pts = task.Result;
             static double V(double? x) => x ?? double.NaN;
-            var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+            var tr = L.Culture;
             TrendXLabels = pts.Select(p => is24
                 ? p.Start.Minute == 0 && p.Start.Hour % 3 == 0 ? p.Start.ToString("HH:mm") : ""
-                : p.Start.Hour == 0 ? p.Start.ToString("ddd d", tr) : "").ToList();
+                : p.Start.Hour == 0 ? p.Start.ToString(L.T("ddd d"), tr) : "").ToList();
             TrendPointLabels = pts.Select(p => is24
                 ? $"{p.Start:HH:mm} – {p.Start + bucket:HH:mm}"
-                : p.Start.ToString("d MMMM dddd, HH:00", tr)).ToList();
+                : p.Start.ToString(L.T("d MMMM dddd, HH:00"), tr)).ToList();
             LoadSeries =
             [
-                new("İşlemci", CpuColor, pts.Select(p => V(p.Cpu)).ToList(), "%"),
-                new("Bellek", RamColor, pts.Select(p => V(p.Ram)).ToList(), "%"),
-                new("Ekran kartı", GpuColor, pts.Select(p => V(p.Gpu)).ToList(), "%"),
+                new(L.T("İşlemci"), CpuColor, pts.Select(p => V(p.Cpu)).ToList(), "%"),
+                new(L.T("Bellek"), RamColor, pts.Select(p => V(p.Ram)).ToList(), "%"),
+                new(L.T("Ekran kartı"), GpuColor, pts.Select(p => V(p.Gpu)).ToList(), "%"),
             ];
             var cpuTemp = pts.Select(p => V(p.CpuTemp)).ToList();
             var gpuTemp = pts.Select(p => V(p.GpuTemp)).ToList();
@@ -159,13 +161,13 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
             TempSeries = temp;
             TempThresholds =
             [
-                new(t.CpuTempWarningC, WarnColor, $"Dikkat {t.CpuTempWarningC:0} °C"),
-                new(t.CpuTempCriticalC, CritColor, $"Kritik {t.CpuTempCriticalC:0} °C"),
+                new(t.CpuTempWarningC, WarnColor, L.F($"Dikkat {t.CpuTempWarningC:0} °C")),
+                new(t.CpuTempCriticalC, CritColor, L.F($"Kritik {t.CpuTempCriticalC:0} °C")),
             ];
             HasTrendData = pts.Any(p => p.HasData);
             HasTempData = temp.Count > 0;
-            TempNote = temp.Count == 0 ? "Sıcaklık verisi yok."
-                : cpuTemp.All(double.IsNaN) ? "CPU sıcaklığı yalnızca gelişmiş sensörlerle (yönetici modu) kaydedilir; burada yalnızca GPU görünüyor." : "";
+            TempNote = temp.Count == 0 ? L.T("Sıcaklık verisi yok.")
+                : cpuTemp.All(double.IsNaN) ? L.T("CPU sıcaklığı yalnızca gelişmiş sensörlerle (yönetici modu) kaydedilir; burada yalnızca GPU görünüyor.") : "";
             TrendAnimationKey = is24;
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -186,25 +188,25 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
 
         var why = MetricExplainer.ExplainAll(s, t, _processes, _analysis.Facts.History);
         Set(MetricExplainer.Cpu, Format.Percent(m.CpuPercent), StatusEvaluator.Evaluate(m.CpuPercent, t.CpuLoadWarningPercent, t.CpuLoadCriticalPercent),
-            TopName(p => p.CpuPercent, 1) is { } c ? $"En çok: {c}" : "", why);
+            TopName(p => p.CpuPercent, 1) is { } c ? L.F($"En çok: {c}") : "", why);
         Set(MetricExplainer.Ram, Format.Percent(m.RamPercent), StatusEvaluator.Evaluate(m.RamPercent, t.RamWarningPercent, t.RamCriticalPercent),
-            m.RamTotalBytes > 0 ? $"{Format.Bytes(m.RamUsedBytes)} / {Format.Bytes(m.RamTotalBytes)} kullanılıyor" : "", why);
-        Set(MetricExplainer.Gpu, Format.Percent(m.GpuPercent), m.GpuPercent is null ? StatusLevel.Unknown : StatusLevel.Good, s.Sensors.GpuName ?? "", why);
+            m.RamTotalBytes > 0 ? L.F($"{Format.Bytes(m.RamUsedBytes)} / {Format.Bytes(m.RamTotalBytes)} kullanılıyor") : "", why);
+        Set(MetricExplainer.Gpu, Format.Percent(m.GpuPercent), m.GpuPercent is null ? StatusLevel.Unknown : StatusLevel.Good, L.LtrName(s.Sensors.GpuName ?? ""), why);
         Set(MetricExplainer.CpuTemp, Format.Temperature(s.Sensors.CpuTemperatureC),
             StatusEvaluator.Evaluate(s.Sensors.CpuTemperatureC, t.CpuTempWarningC, t.CpuTempCriticalC),
-            s.Sensors.CpuTemperatureC is null ? "Yönetici izni gerekir" : s.Sensors.CpuTemperatureSource ?? "", why);
+            s.Sensors.CpuTemperatureC is null ? L.T("Yönetici izni gerekir") : s.Sensors.CpuTemperatureSource ?? "", why);
         Set(MetricExplainer.GpuTemp, Format.Temperature(s.Sensors.GpuTemperatureC),
             StatusEvaluator.Evaluate(s.Sensors.GpuTemperatureC, t.GpuTempWarningC, t.GpuTempCriticalC), "", why);
         Set(MetricExplainer.Disk, Format.Percent(m.DiskActivePercent), m.DiskActivePercent is null ? StatusLevel.Unknown : StatusLevel.Good,
-            $"Aktarım: {Format.Rate(m.DiskBytesPerSec)}", why);
+            L.F($"Aktarım: {Format.Rate(m.DiskBytesPerSec)}"), why);
         Set(MetricExplainer.Net, $"↓ {Format.Rate(m.NetReceiveBytesPerSec)}", m.NetReceiveBytesPerSec is null ? StatusLevel.Unknown : StatusLevel.Good,
             $"↑ {Format.Rate(m.NetSendBytesPerSec)}", why);
         Set(MetricExplainer.Uptime, Format.Duration(m.Uptime), m.Uptime.TotalDays >= t.UptimeWarningDays ? StatusLevel.Warning : StatusLevel.Good,
-            "Son yeniden başlatmadan bu yana", why);
+            L.T("Son yeniden başlatmadan bu yana"), why);
 
         Drives = m.Drives.Select(d => new DriveRow(
-            string.IsNullOrWhiteSpace(d.Label) ? d.Name : $"{d.Name} ({d.Label})",
-            $"{Format.Bytes(d.FreeBytes)} boş / {Format.Bytes(d.TotalBytes)}",
+            L.LtrName(string.IsNullOrWhiteSpace(d.Label) ? d.Name : $"{d.Name} ({d.Label})"),
+            L.F($"{Format.Bytes(d.FreeBytes)} boş / {Format.Bytes(d.TotalBytes)}"),
             d.UsedPercent,
             StatusEvaluator.Evaluate(d.UsedPercent, t.DiskFullWarningPercent, t.DiskFullCriticalPercent))).ToList();
 
@@ -221,21 +223,21 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
     }
 
     private string? TopName(Func<ProcessUsage, double> key, double min) =>
-        _processes?.Where(p => key(p) >= min && p.Name != "System").MaxBy(key) is { } p ? $"{p.Name} %{key(p):0}" : null;
+        _processes?.Where(p => key(p) >= min && p.Name != "System").MaxBy(key) is { } p ? L.F($"{p.Name} %{key(p):0}") : null;
 
     private void UpdateProcessRows()
     {
         if (_processes is null)
         {
-            ProcessNote = "İşlem listesi okunamadı (veri yok).";
+            ProcessNote = L.T("İşlem listesi okunamadı (veri yok).");
             Processes = [];
             return;
         }
-        Func<ProcessUsage, double> key = SelectedSort switch
+        Func<ProcessUsage, double> key = SortOptions.ToList().IndexOf(SelectedSort) switch
         {
-            "Bellek" => p => p.MemoryBytes,
-            "Okuma/yazma" => p => p.IoBytesPerSec,
-            "Ekran kartı" => p => p.GpuPercent,
+            1 => p => p.MemoryBytes,
+            2 => p => p.IoBytesPerSec,
+            3 => p => p.GpuPercent,
             _ => p => p.CpuPercent,
         };
         Processes = _processes
@@ -244,12 +246,12 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
             .Select(p =>
             {
                 var d = ProcessCatalog.Describe(p.Name);
-                return new ProcessRow(p.Count > 1 ? $"{p.Name} ×{p.Count}" : p.Name, d.What, d.Tip, d.IsSystem,
-                    $"%{p.CpuPercent:0.#}", Format.Bytes(p.MemoryBytes), Format.Rate(p.IoBytesPerSec), p.GpuPercent > 0 ? $"%{p.GpuPercent:0}" : "—");
+                return new ProcessRow(L.LtrName(p.Count > 1 ? $"{p.Name} ×{p.Count}" : p.Name), d.What, d.Tip, d.IsSystem,
+                    L.F($"%{p.CpuPercent:0.#}"), Format.Bytes(p.MemoryBytes), Format.Rate(p.IoBytesPerSec), p.GpuPercent > 0 ? L.F($"%{p.GpuPercent:0}") : "—");
             })
             .ToList();
-        ProcessNote = $"{_processes.Sum(p => p.Count)} işlem, aynı adlılar birleştirildi. CPU tüm çekirdeklerin yüzdesidir (Görev Yöneticisi ile aynı). " +
-                      "Windows işlemlerini (\"Windows\" etiketli) kapatmayın.";
+        ProcessNote = L.F($"{_processes.Sum(p => p.Count)} işlem, aynı adlılar birleştirildi. CPU tüm çekirdeklerin yüzdesidir (Görev Yöneticisi ile aynı). " +
+                      $"Windows işlemlerini (\"Windows\" etiketli) kapatmayın.");
     }
 
     private void OnAnalysisChanged() => _dispatcher.BeginInvoke(RefreshFacts);
@@ -260,8 +262,8 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
         var ms = _settings.Current.Maintenance;
         var t = _settings.Current.Thresholds;
         IsScanning = _analysis.IsScanning;
-        ScanStatus = IsScanning ? "Taranıyor…" :
-            _analysis.LastScan is { } at ? $"Son tarama: {at:HH:mm}" : "Henüz taranmadı (açılıştan 1 dk sonra otomatik taranır)";
+        ScanStatus = IsScanning ? L.T("Taranıyor…") :
+            _analysis.LastScan is { } at ? L.F($"Son tarama: {at:HH:mm}") : L.T("Henüz taranmadı (açılıştan 1 dk sonra otomatik taranır)");
 
         var hw = new List<InfoRow>();
         if (f.Disks is { Count: > 0 } disks)
@@ -270,21 +272,21 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
             {
                 var media = d.Media switch { DiskMediaKind.Ssd => "SSD", DiskMediaKind.Hdd => "HDD", _ => "Disk" };
                 var extra = new List<string> { $"{media}{(d.Bus.Length > 0 ? " • " + d.Bus : "")} • {Format.Bytes(d.SizeBytes)}" };
-                if (d.WearPercent is { } w) extra.Add($"ömür kullanımı %{w:0}");
-                if (d.TemperatureC is { } tc) extra.Add($"{tc:0} °C");
-                if (d.WearPercent is null && d.Media == DiskMediaKind.Ssd) extra.Add("aşınma: yönetici modunda okunur");
+                if (d.WearPercent is { } w) extra.Add(L.F($"ömür kullanımı %{w:0}"));
+                if (d.TemperatureC is { } tc) extra.Add(L.KeepLtr($"{tc:0} °C"));
+                if (d.WearPercent is null && d.Media == DiskMediaKind.Ssd) extra.Add(L.T("aşınma: yönetici modunda okunur"));
                 var (text, level) = d.Health switch
                 {
-                    DiskHealth.Healthy => ("Sağlıklı", StatusLevel.Good),
-                    DiskHealth.Warning => ("Uyarı", StatusLevel.Warning),
-                    DiskHealth.Unhealthy => ("Sağlıksız: yedek alın!", StatusLevel.Critical),
-                    _ => ("Veri yok", StatusLevel.Unknown),
+                    DiskHealth.Healthy => (L.T("Sağlıklı"), StatusLevel.Good),
+                    DiskHealth.Warning => (L.T("Uyarı"), StatusLevel.Warning),
+                    DiskHealth.Unhealthy => (L.T("Sağlıksız: yedek alın!"), StatusLevel.Critical),
+                    _ => (L.T("Veri yok"), StatusLevel.Unknown),
                 };
                 if (d.WearPercent >= ms.SsdWearWarningPercent) level = StatusLevelExtensions.Max(level, StatusLevel.Warning);
-                hw.Add(new InfoRow(d.Name, text, level, string.Join(" • ", extra)));
+                hw.Add(new InfoRow(L.LtrName(d.Name), text, level, L.KeepLtr(string.Join(" • ", extra))));
             }
         }
-        else hw.Add(new InfoRow("Disk sağlığı", "Veri yok", StatusLevel.Unknown, f.DisksError ?? "Tarama bekleniyor"));
+        else hw.Add(new InfoRow(L.T("Disk sağlığı"), L.T("Veri yok"), StatusLevel.Unknown, f.DisksError ?? L.T("Tarama bekleniyor")));
 
         if (f.HasBattery)
         {
@@ -292,54 +294,54 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
             {
                 var b = f.Battery!;
                 var level = bh < ms.BatteryCriticalPercent ? StatusLevel.Critical : bh < ms.BatteryWarningPercent ? StatusLevel.Warning : StatusLevel.Good;
-                hw.Add(new InfoRow("Pil sağlığı", $"%{bh:0}", level,
-                    $"Tam şarj {b.FullChargeCapacityMWh / 1000.0:0.#} Wh / tasarım {b.DesignCapacityMWh / 1000.0:0.#} Wh" +
-                    (b.CycleCount is { } cyc ? $" • {cyc} döngü" : "") + (b.ChargePercent is { } cp ? $" • şu an %{cp}" : "") +
-                    (b.OnAcPower == true ? " • prizde" : "")));
+                hw.Add(new InfoRow(L.T("Pil sağlığı"), L.F($"%{bh:0}"), level,
+                    L.F($"Tam şarj {b.FullChargeCapacityMWh / 1000.0:0.#} Wh / tasarım {b.DesignCapacityMWh / 1000.0:0.#} Wh") +
+                    (b.CycleCount is { } cyc ? L.F($" • {cyc} döngü") : "") + (b.ChargePercent is { } cp ? L.F($" • şu an %{cp}") : "") +
+                    (b.OnAcPower == true ? L.T(" • prizde") : "")));
             }
-            else hw.Add(new InfoRow("Pil sağlığı", "Veri yok", StatusLevel.Unknown, f.BatteryError ?? "Tarama bekleniyor"));
+            else hw.Add(new InfoRow(L.T("Pil sağlığı"), L.T("Veri yok"), StatusLevel.Unknown, f.BatteryError ?? L.T("Tarama bekleniyor")));
         }
 
         if (f.Updates is { } u)
         {
-            if (u.Error is not null) hw.Add(new InfoRow("Windows Update", "Veri yok", StatusLevel.Unknown, u.Error));
+            if (u.Error is not null) hw.Add(new InfoRow("Windows Update", L.T("Veri yok"), StatusLevel.Unknown, u.Error));
             else
             {
                 var days = u.LastQualityUpdate is { } lu ? (int)(DateTime.Now - lu).TotalDays : (int?)null;
                 var level = u.RebootRequired || days >= ms.UpdateSuggestDays ? StatusLevel.Warning : days is null ? StatusLevel.Unknown : StatusLevel.Good;
                 hw.Add(new InfoRow("Windows Update",
-                    u.RebootRequired ? "Yeniden başlatma bekliyor" : days is { } dd ? (dd == 0 ? "Bugün güncellendi" : $"{dd} gün önce güncellendi") : "Geçmiş boş",
+                    u.RebootRequired ? L.T("Yeniden başlatma bekliyor") : days is { } dd ? (dd == 0 ? L.T("Bugün güncellendi") : L.F($"{dd} gün önce güncellendi")) : L.T("Geçmiş boş"),
                     level, u.LastQualityTitle ?? ""));
             }
         }
         foreach (var d in f.GpuDrivers ?? [])
         {
             var age = d.Date is { } dt ? (int)(DateTime.Now - dt).TotalDays : (int?)null;
-            hw.Add(new InfoRow(d.Device, d.Date is { } date ? $"Sürücü {date:dd.MM.yyyy}" : "Sürücü tarihi yok",
+            hw.Add(new InfoRow(d.Device, d.Date is { } date ? L.F($"Sürücü {date:dd.MM.yyyy}") : L.T("Sürücü tarihi yok"),
                 age >= ms.GpuDriverSuggestDays ? StatusLevel.Warning : age is null ? StatusLevel.Unknown : StatusLevel.Good,
-                $"Sürüm {d.Version}" + (age is { } a ? $" • {a} gün önce" : "")));
+                L.F($"Sürüm {d.Version}") + (age is { } a ? L.F($" • {a} gün önce") : "")));
         }
         Hardware = hw;
 
         var h = f.History;
         if (h is null || h.MinutesWithData7d == 0)
         {
-            Trends = [new InfoRow("Geçmiş", "Veri yok", StatusLevel.Unknown, "Uygulama çalıştıkça dakikalık özetler birikir (7 gün saklanır).")];
+            Trends = [new InfoRow(L.T("Geçmiş"), L.T("Veri yok"), StatusLevel.Unknown, L.T("Uygulama çalıştıkça dakikalık özetler birikir (7 gün saklanır)."))];
         }
         else
         {
-            static string T(double? v) => v is { } x ? $"{x:0} °C" : "veri yok";
-            static string P(double? v) => v is { } x ? $"%{x:0}" : "veri yok";
+            static string T(double? v) => v is { } x ? L.KeepLtr($"{x:0} °C") : L.T("veri yok");
+            static string P(double? v) => v is { } x ? L.F($"%{x:0}") : L.T("veri yok");
             Trends =
             [
-                new("CPU sıcaklığı", h.CpuMax24h is null ? "Veri yok" : $"ort. {T(h.CpuAvg24h)} / en yüksek {T(h.CpuMax24h)}",
+                new(L.T("CPU sıcaklığı"), h.CpuMax24h is null ? L.T("Veri yok") : L.F($"ort. {T(h.CpuAvg24h)} / en yüksek {T(h.CpuMax24h)}"),
                     h.CpuMax24h is null ? StatusLevel.Unknown : StatusEvaluator.Evaluate(h.CpuMax24h, t.CpuTempWarningC, t.CpuTempCriticalC),
-                    h.CpuMax7d is null ? "Yönetici izni olmadan okunamaz" : $"Son 7 gün en yüksek {T(h.CpuMax7d)}, {h.CpuHotMinutes7d} dk eşik üzerinde"),
-                new("GPU sıcaklığı", h.GpuAvg24h is null ? "Veri yok" : $"ort. {T(h.GpuAvg24h)}", h.GpuMax7d is null ? StatusLevel.Unknown : StatusEvaluator.Evaluate(h.GpuMax7d, t.GpuTempWarningC, t.GpuTempCriticalC),
-                    $"Son 7 gün en yüksek {T(h.GpuMax7d)}, {h.GpuHotMinutes7d} dk eşik üzerinde"),
-                new("CPU yükü", $"ort. {P(h.CpuLoadAvg24h)}", StatusLevel.Good, "Son 24 saat (yalnızca bilgisayar açıkken)"),
-                new("Bellek", $"ort. {P(h.RamAvg24h)}", StatusEvaluator.Evaluate(h.RamAvg7d, t.RamWarningPercent, t.RamCriticalPercent),
-                    $"Son 7 gün ortalaması {P(h.RamAvg7d)}"),
+                    h.CpuMax7d is null ? L.T("Yönetici izni olmadan okunamaz") : L.F($"Son 7 gün en yüksek {T(h.CpuMax7d)}, {h.CpuHotMinutes7d} dk eşik üzerinde")),
+                new(L.T("GPU sıcaklığı"), h.GpuAvg24h is null ? L.T("Veri yok") : L.F($"ort. {T(h.GpuAvg24h)}"), h.GpuMax7d is null ? StatusLevel.Unknown : StatusEvaluator.Evaluate(h.GpuMax7d, t.GpuTempWarningC, t.GpuTempCriticalC),
+                    L.F($"Son 7 gün en yüksek {T(h.GpuMax7d)}, {h.GpuHotMinutes7d} dk eşik üzerinde")),
+                new(L.T("CPU yükü"), L.F($"ort. {P(h.CpuLoadAvg24h)}"), StatusLevel.Good, L.T("Son 24 saat (yalnızca bilgisayar açıkken)")),
+                new(L.T("Bellek"), L.F($"ort. {P(h.RamAvg24h)}"), StatusEvaluator.Evaluate(h.RamAvg7d, t.RamWarningPercent, t.RamCriticalPercent),
+                    L.F($"Son 7 gün ortalaması {P(h.RamAvg7d)}")),
             ];
         }
     }

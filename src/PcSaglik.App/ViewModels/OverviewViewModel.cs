@@ -7,6 +7,7 @@ using PcSaglik.Core.Health;
 using PcSaglik.Core.Models;
 using PcSaglik.Core.Power;
 using Wpf.Ui.Controls;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.ViewModels;
 
@@ -18,12 +19,17 @@ public sealed partial class OverviewViewModel : LivePageViewModel
     private readonly SettingsService _settings;
     private readonly AutoShutdownService _autoShutdown;
     private readonly SystemAnalysisService _analysis;
+    private readonly JobWatchService _jobs;
+    private readonly Action _openJobWindow;
     private readonly Action<string> _navigate;
 
     public OverviewViewModel(MonitoringService monitor, ErgonomicsEngine engine, ReminderCoordinator reminders,
-        SettingsService settings, AutoShutdownService autoShutdown, SystemAnalysisService analysis, Action<string> navigate)
+        SettingsService settings, AutoShutdownService autoShutdown, SystemAnalysisService analysis, JobWatchService jobs,
+        Action openJobWindow, Action<string> navigate)
         : base(monitor, secondTicker: true)
     {
+        _jobs = jobs;
+        _openJobWindow = openJobWindow;
         _analysis = analysis;
         _engine = engine;
         _reminders = reminders;
@@ -36,18 +42,18 @@ public sealed partial class OverviewViewModel : LivePageViewModel
 
     public string Greeting => DateTime.Now.Hour switch
     {
-        < 6 => "İyi geceler",
-        < 12 => "Günaydın",
-        < 18 => "İyi günler",
-        _ => "İyi akşamlar",
+        < 6 => L.T("İyi geceler"),
+        < 12 => L.T("Günaydın"),
+        < 18 => L.T("İyi günler"),
+        _ => L.T("İyi akşamlar"),
     };
 
     [ObservableProperty] public partial double Score { get; set; }
     [ObservableProperty] public partial StatusLevel ScoreLevel { get; set; }
-    [ObservableProperty] public partial string ScoreCaption { get; set; } = "Ölçülüyor";
+    [ObservableProperty] public partial string ScoreCaption { get; set; } = L.T("Ölçülüyor");
     [ObservableProperty] public partial string ScoreSummary { get; set; } = "";
 
-    [ObservableProperty] public partial string ScreenTimeToday { get; set; } = "0 dk";
+    [ObservableProperty] public partial string ScreenTimeToday { get; set; } = L.T("0 dk");
     [ObservableProperty] public partial string ContinuousUse { get; set; } = "00:00:00";
     [ObservableProperty] public partial string BreakInfo { get; set; } = "";
     [ObservableProperty] public partial string NextReminder { get; set; } = "";
@@ -62,10 +68,16 @@ public sealed partial class OverviewViewModel : LivePageViewModel
     [ObservableProperty] public partial bool AutoShutdownTest { get; set; }
     [ObservableProperty] public partial bool AutoShutdownPaused { get; set; }
 
-    public MetricCardViewModel Cpu { get; } = new("İşlemci (CPU)", SymbolRegular.DeveloperBoard24);
-    public MetricCardViewModel Ram { get; } = new("Bellek (RAM)", SymbolRegular.Board24);
-    public MetricCardViewModel Temperature { get; } = new("CPU sıcaklığı", SymbolRegular.Temperature24, 110);
-    public MetricCardViewModel Gpu { get; } = new("Ekran kartı (GPU)", SymbolRegular.Games24);
+    // İş bitince uyut
+    [ObservableProperty] public partial bool JobActive { get; set; }
+    [ObservableProperty] public partial string JobTitle { get; set; } = "";
+    [ObservableProperty] public partial string JobText { get; set; } = "";
+    [ObservableProperty] public partial bool JobSimulated { get; set; }
+
+    public MetricCardViewModel Cpu { get; } = new(L.T("İşlemci (CPU)"), SymbolRegular.DeveloperBoard24);
+    public MetricCardViewModel Ram { get; } = new(L.T("Bellek (RAM)"), SymbolRegular.Board24);
+    public MetricCardViewModel Temperature { get; } = new(L.T("CPU sıcaklığı"), SymbolRegular.Temperature24, 110);
+    public MetricCardViewModel Gpu { get; } = new(L.T("Ekran kartı (GPU)"), SymbolRegular.Games24);
 
     protected override void Refresh()
     {
@@ -77,14 +89,14 @@ public sealed partial class OverviewViewModel : LivePageViewModel
         ScoreCaption = score.Level.ToTurkish();
         var problems = score.Problems.ToList();
         ScoreSummary = problems.Count == 0
-            ? "Ölçülen tüm değerler normal aralıkta."
-            : $"{problems.Count} konu puanı düşürüyor. Ayrıntılar Sistem Sağlığı ekranında.";
+            ? L.T("Ölçülen tüm değerler normal aralıkta.")
+            : L.F($"{problems.Count} konu puanı düşürüyor. Ayrıntılar Sistem Sağlığı ekranında.");
         Recommendations = BuildTopRecommendations(problems);
         HasNoRecommendations = Recommendations.Count == 0;
 
         var m = s.Metrics;
         Cpu.Value = Format.Percent(m.CpuPercent);
-        Cpu.Detail = $"Çalışma süresi: {Format.Duration(m.Uptime)}";
+        Cpu.Detail = L.F($"Çalışma süresi: {Format.Duration(m.Uptime)}");
         Cpu.Level = StatusEvaluator.Evaluate(m.CpuPercent, t.CpuLoadWarningPercent, t.CpuLoadCriticalPercent);
         Cpu.History = Monitor.History.Get("cpu");
 
@@ -94,12 +106,12 @@ public sealed partial class OverviewViewModel : LivePageViewModel
         Ram.History = Monitor.History.Get("ram");
 
         Temperature.Value = Format.Temperature(s.Sensors.CpuTemperatureC);
-        Temperature.Detail = s.Sensors.CpuTemperatureC is null ? "Neden? Aşağıdaki nota bakın" : s.Sensors.CpuTemperatureSource ?? "";
+        Temperature.Detail = s.Sensors.CpuTemperatureC is null ? L.T("Neden? Aşağıdaki nota bakın") : s.Sensors.CpuTemperatureSource ?? "";
         Temperature.Level = StatusEvaluator.Evaluate(s.Sensors.CpuTemperatureC, t.CpuTempWarningC, t.CpuTempCriticalC);
         Temperature.History = Monitor.History.Get("cpuTemp");
 
         Gpu.Value = Format.Percent(m.GpuPercent);
-        Gpu.Detail = s.Sensors.GpuTemperatureC is { } gt ? $"{Format.Temperature(gt)} • {s.Sensors.GpuName}" : "Sıcaklık: veri yok";
+        Gpu.Detail = s.Sensors.GpuTemperatureC is { } gt ? L.KeepLtr($"{Format.Temperature(gt)} • {s.Sensors.GpuName}") : L.T("Sıcaklık: veri yok");
         Gpu.Level = s.Sensors.GpuTemperatureC is { } g
             ? StatusEvaluator.Evaluate(g, t.GpuTempWarningC, t.GpuTempCriticalC)
             : m.GpuPercent is null ? StatusLevel.Unknown : StatusLevel.Good;
@@ -107,7 +119,7 @@ public sealed partial class OverviewViewModel : LivePageViewModel
 
         SensorNotice = s.Sensors.AdvancedUnavailableReason;
         DoNotDisturb = s.Activity.DoNotDisturb
-            ? $"Rahatsız etmeme: {s.Activity.DoNotDisturbReason}. Hatırlatmalar bu durum bitince gösterilecek."
+            ? L.F($"Rahatsız etmeme: {L.T(s.Activity.DoNotDisturbReason ?? "")}. Hatırlatmalar bu durum bitince gösterilecek.")
             : null;
     }
 
@@ -119,8 +131,31 @@ public sealed partial class OverviewViewModel : LivePageViewModel
         var st = _autoShutdown.Status;
         AutoShutdownTest = s.TestMode;
         AutoShutdownPaused = _autoShutdown.IsPaused;
-        AutoShutdownText = $"Otomatik kapatma ({PowerText.ActionName(s.Action)}): {st.Text}";
+        AutoShutdownText = L.F($"Otomatik kapatma ({PowerText.ActionName(s.Action)}): {st.Text}");
     }
+
+    private void RefreshJob()
+    {
+        if (_jobs.Current is not { } j)
+        {
+            JobActive = false;
+            JobSimulated = false;
+            return;
+        }
+        JobActive = true;
+        JobSimulated = j.Simulated;
+        var action = L.InSentence(PowerText.ActionName(j.Action));
+        JobTitle = L.F($"{j.Name} • bitince {action}");
+        JobText = j.Phase switch
+        {
+            JobPhase.Countdown => L.T("İş bitti: uyarı penceresi açık."),
+            JobPhase.Snoozed => L.T("İş bitti: ertelendi."),
+            _ => L.F($"{j.Status.Text} • {Format.Duration(j.Status.Elapsed)} izleniyor"),
+        };
+    }
+
+    [RelayCommand] private void OpenJobWatch() => _openJobWindow();
+    [RelayCommand] private void StopJob() { _jobs.StopJob(); RefreshJob(); }
 
     [RelayCommand] private void PauseAutoShutdown() { _autoShutdown.PauseUntil(DateTime.Now.AddHours(1)); RefreshAutoShutdown(); }
     [RelayCommand] private void ResumeAutoShutdown() { _autoShutdown.Resume(); RefreshAutoShutdown(); }
@@ -128,17 +163,18 @@ public sealed partial class OverviewViewModel : LivePageViewModel
     protected override void OnSecond()
     {
         RefreshAutoShutdown();
-        ContinuousUse = _engine.IsOnBreak ? "Moladasın" : Format.Clock(_engine.ContinuousUse);
+        RefreshJob();
+        ContinuousUse = _engine.IsOnBreak ? L.T("Moladasın") : Format.Clock(_engine.ContinuousUse);
         ScreenTimeToday = Format.Duration(Monitor.ScreenTimeToday);
-        BreakInfo = $"Bugün {Monitor.BreaksToday} mola • en uzun oturum {Format.Duration(Max(Monitor.LongestSessionToday, _engine.ContinuousUse))}";
+        BreakInfo = L.F($"Bugün {Monitor.BreaksToday} mola • en uzun oturum {Format.Duration(Max(Monitor.LongestSessionToday, _engine.ContinuousUse))}");
 
         var next = new[] { ReminderKind.Break, ReminderKind.Eye, ReminderKind.Posture, ReminderKind.Water }
             .Select(k => (Kind: k, Left: _engine.TimeUntil(k)))
             .Where(x => x.Left is not null)
             .OrderBy(x => x.Left)
             .FirstOrDefault();
-        NextReminder = !_settings.Current.Ergonomics.Enabled ? "Hatırlatmalar kapalı"
-            : next.Left is { } left ? $"Sıradaki: {ReminderContent.KindName(next.Kind)} • {Math.Max(1, (int)Math.Ceiling(left.TotalMinutes))} dk"
+        NextReminder = !_settings.Current.Ergonomics.Enabled ? L.T("Hatırlatmalar kapalı")
+            : next.Left is { } left ? L.F($"Sıradaki: {ReminderContent.KindName(next.Kind)} • {Math.Max(1, (int)Math.Ceiling(left.TotalMinutes))} dk")
             : "";
     }
 
@@ -150,7 +186,7 @@ public sealed partial class OverviewViewModel : LivePageViewModel
     /// </summary>
     private IReadOnlyList<TopRecommendation> BuildTopRecommendations(IReadOnlyList<ScoreItem> problems)
     {
-        string[] liveOnly = ["CPU sıcaklığı", "GPU sıcaklığı", "Bellek (RAM)"];
+        string[] liveOnly = [L.T("CPU sıcaklığı"), L.T("GPU sıcaklığı"), L.T("Bellek (RAM)")];
         var fromAdvisor = _analysis.GetRecommendations()
             .Where(r => r.Priority > RecommendationPriority.Info)
             .Select(r => new TopRecommendation(r.Title, r.What, r.How, r.Level, "maintenance"));

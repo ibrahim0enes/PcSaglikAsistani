@@ -5,33 +5,31 @@ using H.NotifyIcon;
 using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Models;
 using PcSaglik.Core.Power;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.Services;
 
 /// <summary>Sistem tepsisi simgesi ve sağ tık menüsü: Aç, Mola ver, Otomatik kapatmayı geçici durdur, Çıkış.</summary>
-public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engine, AutoShutdownService autoShutdown) : IDisposable
+public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engine, AutoShutdownService autoShutdown,
+    JobWatchService jobs) : IDisposable
 {
     private TaskbarIcon? _icon;
     private DispatcherTimer? _tooltipTimer;
     private MenuItem? _pauseItem;
+    private MenuItem? _jobItem;
+    private Action? _openJobWindow;
+    private Func<ContextMenu>? _buildMenu;
 
-    public void Create(Action open, Action takeBreak, Action exit)
+    public void Create(Action open, Action takeBreak, Action openJobWindow, Action exit)
     {
-        var menu = new ContextMenu();
-        menu.Items.Add(Item("Aç", open, bold: true));
-        menu.Items.Add(Item("Mola ver", takeBreak));
-        _pauseItem = new MenuItem();
-        menu.Items.Add(_pauseItem);
-        menu.Opened += (_, _) => UpdatePauseItem();
-        UpdatePauseItem();
-        menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Çıkış", exit));
+        _openJobWindow = openJobWindow;
+        _buildMenu = () => BuildMenu(open, takeBreak, exit);
 
         _icon = new TaskbarIcon
         {
-            ToolTipText = "PC Sağlık Asistanı",
+            ToolTipText = L.T("PC Sağlık Asistanı"),
             IconSource = new BitmapImage(new Uri("pack://application:,,,/Assets/app.ico")),
-            ContextMenu = menu,
+            ContextMenu = _buildMenu(),
             NoLeftClickDelay = true,
         };
         _icon.TrayLeftMouseUp += (_, _) => open();
@@ -42,6 +40,39 @@ public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engi
         _tooltipTimer.Tick += (_, _) => UpdateTooltip();
         _tooltipTimer.Start();
         UpdateTooltip();
+    }
+
+    /// <summary>Dil değişince menü ve ipucu yeni dilde kurulur (simge yerinde kalır).</summary>
+    public void RefreshLanguage()
+    {
+        if (_icon is null || _buildMenu is null) return;
+        _icon.ContextMenu = _buildMenu();
+        UpdateTooltip();
+    }
+
+    private ContextMenu BuildMenu(Action open, Action takeBreak, Action exit)
+    {
+        var menu = new ContextMenu();
+        Localization.LocalizedWindow.Apply(menu);
+        menu.Items.Add(Item(L.T("Aç"), open, bold: true));
+        menu.Items.Add(Item(L.T("Mola ver"), takeBreak));
+        _jobItem = new MenuItem();
+        _jobItem.Click += (_, _) =>
+        {
+            if (jobs.Current is not null) jobs.StopJob();
+            else _openJobWindow?.Invoke();
+        };
+        menu.Items.Add(_jobItem);
+        _pauseItem = new MenuItem();
+        menu.Items.Add(_pauseItem);
+        menu.Opened += (_, _) => { UpdatePauseItem(); UpdateJobItem(); };
+        UpdateJobItem();
+        UpdatePauseItem();
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item(L.T("Çıkış"), exit));
+
+        Localization.LocalizedWindow.Apply(menu);
+        return menu;
     }
 
     /// <summary>Menü her açıldığında: kapalı / durdurulmuş / çalışıyor durumuna göre öğe yeniden kurulur.</summary>
@@ -57,24 +88,30 @@ public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engi
         var s = autoShutdown.Settings;
         if (!s.Enabled)
         {
-            item.Header = "Otomatik kapatma kapalı";
+            item.Header = L.T("Otomatik kapatma kapalı");
             item.IsEnabled = false;
-            item.ToolTip = "Ayarlar → Otomatik kapatma bölümünden açabilirsiniz";
+            item.ToolTip = L.T("Ayarlar → Otomatik kapatma bölümünden açabilirsiniz");
             return;
         }
         if (autoShutdown.IsPaused)
         {
-            item.Header = $"Otomatik kapatmayı sürdür ({AutoShutdownEngine.Until(s.PausedUntil!.Value, DateTime.Now)})";
+            item.Header = L.F($"Otomatik kapatmayı sürdür ({AutoShutdownEngine.Until(s.PausedUntil!.Value, DateTime.Now)})");
             item.Click += OnPauseItemClick;
             return;
         }
 
-        item.Header = "Otomatik kapatmayı geçici durdur";
+        item.Header = L.T("Otomatik kapatmayı geçici durdur");
         var now = DateTime.Now;
-        item.Items.Add(Item("1 saat", () => autoShutdown.PauseUntil(DateTime.Now.AddHours(1))));
-        item.Items.Add(Item("3 saat", () => autoShutdown.PauseUntil(DateTime.Now.AddHours(3))));
+        item.Items.Add(Item(L.T("1 saat"), () => autoShutdown.PauseUntil(DateTime.Now.AddHours(1))));
+        item.Items.Add(Item(L.T("3 saat"), () => autoShutdown.PauseUntil(DateTime.Now.AddHours(3))));
         var morning = AutoShutdownService.NextMorning(now);
-        item.Items.Add(Item($"Yarın sabaha kadar ({morning:HH:mm})", () => autoShutdown.PauseUntil(AutoShutdownService.NextMorning(DateTime.Now))));
+        item.Items.Add(Item(L.F($"Yarın sabaha kadar ({morning:HH:mm})"), () => autoShutdown.PauseUntil(AutoShutdownService.NextMorning(DateTime.Now))));
+    }
+
+    private void UpdateJobItem()
+    {
+        if (_jobItem is null) return;
+        _jobItem.Header = jobs.Current is { } j ? L.F($"İş izlemeyi durdur ({j.Name})") : L.T("İş bitince uyut…");
     }
 
     private void OnPauseItemClick(object sender, System.Windows.RoutedEventArgs e)
@@ -86,23 +123,24 @@ public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engi
     private void UpdateTooltip()
     {
         if (_icon is null) return;
-        var score = monitor.LatestScore is { } s ? $"Sağlık skoru: {s.Value}" : "Ölçülüyor…";
-        var use = engine.IsOnBreak ? "Moladasın" : $"Kesintisiz: {Format.Duration(engine.ContinuousUse)}";
-        var auto = autoShutdown.Settings.Enabled ? "\nOto. kapatma: " + ShortState(autoShutdown.Status.State) + (autoShutdown.Settings.TestMode ? " (test)" : "") : "";
+        var score = monitor.LatestScore is { } s ? L.F($"Sağlık skoru: {s.Value}") : L.T("Ölçülüyor…");
+        var use = engine.IsOnBreak ? L.T("Moladasın") : L.F($"Kesintisiz: {Format.Duration(engine.ContinuousUse)}");
+        var auto = autoShutdown.Settings.Enabled ? L.T("\nOto. kapatma: ") + ShortState(autoShutdown.Status.State) + (autoShutdown.Settings.TestMode ? L.T(" (test)") : "") : "";
+        var job = jobs.Current is { } j ? L.T("\nİzlenen iş: ") + j.Name : "";
         // Tepsi ipucu en fazla 127 karakter olabilir.
-        var text = $"PC Sağlık Asistanı\n{score}\n{use}{auto}";
+        var text = L.F($"PC Sağlık Asistanı\n{score}\n{use}{job}{auto}");
         _icon.ToolTipText = text.Length > 127 ? text[..127] : text;
     }
 
     private static string ShortState(AutoShutdownState s) => s switch
     {
-        AutoShutdownState.Paused => "durduruldu",
-        AutoShutdownState.Snoozed => "ertelendi",
-        AutoShutdownState.OutsideHours => "saat dışı",
-        AutoShutdownState.Blocked => "engelli",
-        AutoShutdownState.Countdown => "geri sayım",
-        AutoShutdownState.Waiting => "boşta sayıyor",
-        _ => "açık",
+        AutoShutdownState.Paused => L.T("durduruldu"),
+        AutoShutdownState.Snoozed => L.T("ertelendi"),
+        AutoShutdownState.OutsideHours => L.T("saat dışı"),
+        AutoShutdownState.Blocked => L.T("engelli"),
+        AutoShutdownState.Countdown => L.T("geri sayım"),
+        AutoShutdownState.Waiting => L.T("boşta sayıyor"),
+        _ => L.T("açık"),
     };
 
     private static MenuItem Item(string header, Action action, bool bold = false)

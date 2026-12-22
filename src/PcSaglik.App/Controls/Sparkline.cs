@@ -23,6 +23,8 @@ public sealed class Sparkline : FrameworkElement
     /// <summary>Grafiğin kaç örnek genişliğinde çizileceği (az veriyle sağdan dolar).</summary>
     public int Capacity { get; set; } = 90;
 
+    public Sparkline() => FlowDirection = FlowDirection.LeftToRight; // zaman ekseni her dilde soldan sağa
+
     protected override void OnRender(DrawingContext dc)
     {
         var values = Values;

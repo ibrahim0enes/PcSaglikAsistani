@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using System.Globalization;
 using PcSaglik.Core.Models;
 using PcSaglik.Core.Settings;
@@ -12,7 +14,7 @@ public enum ReportPeriodKind { Day, Week }
 /// <summary>Rapor dönemi: bir gün veya Pazartesi başlayan bir hafta.</summary>
 public sealed record ReportPeriod(ReportPeriodKind Kind, DateTime Start)
 {
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
 
     public DateTime End => Kind == ReportPeriodKind.Day ? Start.AddDays(1) : Start.AddDays(7);
 
@@ -48,32 +50,32 @@ public sealed record ReportPeriod(ReportPeriodKind Kind, DateTime Start)
     {
         if (Kind == ReportPeriodKind.Day)
         {
-            if (Start == now.Date) return "Bugün";
-            if (Start == now.Date.AddDays(-1)) return "Dün";
-            return Start.ToString("d MMMM yyyy, dddd", Tr);
+            if (Start == now.Date) return L.T("Bugün");
+            if (Start == now.Date.AddDays(-1)) return L.T("Dün");
+            return Start.ToString(L.T("d MMMM yyyy, dddd"), Tr);
         }
         var cur = WeekStart(now);
-        if (Start == cur) return "Bu hafta";
-        if (Start == cur.AddDays(-7)) return "Geçen hafta";
+        if (Start == cur) return L.T("Bu hafta");
+        if (Start == cur.AddDays(-7)) return L.T("Geçen hafta");
         var last = Start.AddDays(6);
         return Start.Month == last.Month
-            ? $"{Start.Day}–{last.ToString("d MMMM yyyy", Tr)}"
-            : $"{Start.ToString("d MMMM", Tr)} – {last.ToString("d MMMM yyyy", Tr)}";
+            ? L.F($"{Start:%d}–{last:d MMMM yyyy}")
+            : L.F($"{Start:d MMMM} – {last:d MMMM yyyy}");
     }
 
     public string Subtitle(DateTime now)
     {
-        if (Kind == ReportPeriodKind.Day) return Start.ToString("d MMMM yyyy, dddd", Tr);
+        if (Kind == ReportPeriodKind.Day) return Start.ToString(L.T("d MMMM yyyy, dddd"), Tr);
         var last = Start.AddDays(6);
-        return $"{Start.ToString("d MMMM", Tr)} – {last.ToString("d MMMM yyyy", Tr)}";
+        return L.F($"{Start:d MMMM} – {last:d MMMM yyyy}");
     }
 
     public string ComparisonName(DateTime now) => (Kind, Contains(now)) switch
     {
-        (ReportPeriodKind.Day, true) => "dünün aynı saatine göre",
-        (ReportPeriodKind.Day, false) => "önceki güne göre",
-        (_, true) => "geçen haftanın aynı dönemine göre",
-        _ => "önceki haftaya göre",
+        (ReportPeriodKind.Day, true) => L.T("dünün aynı saatine göre"),
+        (ReportPeriodKind.Day, false) => L.T("önceki güne göre"),
+        (_, true) => L.T("geçen haftanın aynı dönemine göre"),
+        _ => L.T("önceki haftaya göre"),
     };
 }
 
@@ -146,7 +148,7 @@ public sealed record UsageReportInput
 /// <summary>Ham kullanım kayıtlarından günlük/haftalık rapor üretir (saf mantık, test edilir).</summary>
 public static class UsageReportBuilder
 {
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
 
     public static UsageReport Build(UsageReportInput i)
     {
@@ -168,7 +170,7 @@ public static class UsageReportBuilder
             .Select(g =>
             {
                 var sec = g.Sum(x => (long)x.Seconds);
-                return new AppUsage(g.Key, i.DisplayNames.TryGetValue(g.Key, out var n) && !string.IsNullOrWhiteSpace(n) ? n : g.Key,
+                return new AppUsage(g.Key, i.DisplayNames.TryGetValue(g.Key, out var n) && !string.IsNullOrWhiteSpace(n) ? L.Maybe(n) : g.Key,
                     CatOf(g.Key), AppCategoryCatalog.IsUserAssigned(g.Key, s), AppCategoryCatalog.Browsers.Contains(g.Key),
                     sec, total > 0 ? sec / (double)total : 0, prevByApp.GetValueOrDefault(g.Key));
             })
@@ -187,7 +189,7 @@ public static class UsageReportBuilder
         var categories = cats.Select(c =>
         {
             var sec = byCat.GetValueOrDefault(c.Id);
-            return new CategoryUsage(c.Id, c.Name, c.Color, sec, total > 0 ? sec / (double)total : 0, prevByCat.GetValueOrDefault(c.Id),
+            return new CategoryUsage(c.Id, c.DisplayName, c.Color, sec, total > 0 ? sec / (double)total : 0, prevByCat.GetValueOrDefault(c.Id),
                 c.DailyGoalMinutes, c.DailyLimitMinutes,
                 c.DailyLimitMinutes > 0 ? perDay.Count(d => d.Value.GetValueOrDefault(c.Id) >= c.DailyLimitMinutes * 60L) : 0,
                 c.DailyGoalMinutes > 0 ? perDay.Count(d => d.Value.GetValueOrDefault(c.Id) >= c.DailyGoalMinutes * 60L) : 0);
@@ -206,7 +208,7 @@ public static class UsageReportBuilder
         for (var b = 0; b < count; b++)
         {
             var start = period.Kind == ReportPeriodKind.Day ? period.Start.AddHours(b) : period.Start.AddDays(b);
-            var label = period.Kind == ReportPeriodKind.Day ? b.ToString("00") : start.ToString("ddd d", Tr);
+            var label = period.Kind == ReportPeriodKind.Day ? b.ToString("00") : start.ToString(L.T("ddd d"), Tr);
             buckets.Add(new TimelineBucket(start, label, arrays[b]));
         }
 
@@ -234,54 +236,54 @@ public static class UsageReportBuilder
         {
             var pct = Math.Abs(ch * 100);
             list.Add(pct < 5
-                ? $"Ekran süren {r.ComparisonName} hemen hemen aynı ({D(r.PreviousTotalSeconds)} → {D(r.TotalSeconds)})."
-                : $"Ekran süren {r.ComparisonName} %{pct:0} {(ch < 0 ? "daha az" : "daha fazla")} ({D(r.PreviousTotalSeconds)} → {D(r.TotalSeconds)}).");
+                ? L.F($"Ekran süren {r.ComparisonName} hemen hemen aynı ({D(r.PreviousTotalSeconds)} → {D(r.TotalSeconds)}).")
+                : L.F($"Ekran süren {r.ComparisonName} %{pct:0} {(ch < 0 ? L.T("daha az") : L.T("daha fazla"))} ({D(r.PreviousTotalSeconds)} → {D(r.TotalSeconds)})."));
         }
 
         if (r.Apps.Count > 0)
         {
             var top = r.Apps[0];
-            list.Add($"En çok kullandığın uygulama: {top.DisplayName} ({D(top.Seconds)}, %{top.Share * 100:0}).");
+            list.Add(L.F($"En çok kullandığın uygulama: {top.DisplayName} ({D(top.Seconds)}, %{top.Share * 100:0})."));
         }
 
         var topCat = r.Categories.Where(c => c.Seconds > 0).MaxBy(c => c.Seconds);
         if (topCat is not null && topCat.Id != UsageSettings.OtherId)
-            list.Add($"Zamanının en büyük kısmı {topCat.Name} kategorisinde geçti (%{topCat.Share * 100:0}).");
+            list.Add(L.F($"Zamanının en büyük kısmı {topCat.Name} kategorisinde geçti (%{topCat.Share * 100:0})."));
 
         foreach (var c in r.Categories)
         {
             if (c.LimitMinutes > 0 && c.DaysOverLimit > 0)
                 list.Add(week
-                    ? $"{c.Name} için günlük sınırı ({D(c.LimitMinutes * 60L)}) {c.DaysOverLimit} gün aştın."
-                    : $"{c.Name} için günlük sınırı ({D(c.LimitMinutes * 60L)}) {D(c.Seconds - c.LimitMinutes * 60L)} aştın.");
+                    ? L.F($"{c.Name} için günlük sınırı ({D(c.LimitMinutes * 60L)}) {c.DaysOverLimit} gün aştın.")
+                    : L.F($"{c.Name} için günlük sınırı ({D(c.LimitMinutes * 60L)}) {D(c.Seconds - c.LimitMinutes * 60L)} aştın."));
             if (c.GoalMinutes > 0)
             {
                 if (week && c.DaysGoalReached > 0)
-                    list.Add($"{c.Name} hedefine ({D(c.GoalMinutes * 60L)}) {c.DaysGoalReached} gün ulaştın.");
+                    list.Add(L.F($"{c.Name} hedefine ({D(c.GoalMinutes * 60L)}) {c.DaysGoalReached} gün ulaştın."));
                 else if (!week && c.DaysGoalReached > 0)
-                    list.Add($"{c.Name} hedefine ulaştın ({D(c.Seconds)} / {D(c.GoalMinutes * 60L)}).");
+                    list.Add(L.F($"{c.Name} hedefine ulaştın ({D(c.Seconds)} / {D(c.GoalMinutes * 60L)})."));
             }
         }
         if (s.DailyScreenLimitMinutes > 0 && r.DaysOverScreenLimit > 0)
             list.Add(week
-                ? $"Günlük ekran süresi sınırını ({D(s.DailyScreenLimitMinutes * 60L)}) {r.DaysOverScreenLimit} gün aştın."
-                : $"Günlük ekran süresi sınırını ({D(s.DailyScreenLimitMinutes * 60L)}) aştın.");
+                ? L.F($"Günlük ekran süresi sınırını ({D(s.DailyScreenLimitMinutes * 60L)}) {r.DaysOverScreenLimit} gün aştın.")
+                : L.F($"Günlük ekran süresi sınırını ({D(s.DailyScreenLimitMinutes * 60L)}) aştın."));
 
         if (r.Breaks > 0 && r.TotalSeconds >= 3600)
-            list.Add($"Ortalama her {D(r.TotalSeconds / r.Breaks)} kullanımda bir mola verdin ({r.Breaks} mola).");
+            list.Add(L.F($"Ortalama her {D(r.TotalSeconds / r.Breaks)} kullanımda bir mola verdin ({r.Breaks} mola)."));
         else if (r.Breaks == 0 && r.TotalSeconds >= 2 * 3600)
-            list.Add("Bu dönemde hiç mola kaydedilmedi. 50–60 dakikada bir kısa mola göz ve kas yorgunluğunu azaltır.");
+            list.Add(L.T("Bu dönemde hiç mola kaydedilmedi. 50–60 dakikada bir kısa mola göz ve kas yorgunluğunu azaltır."));
 
         if (r.LongestSession >= TimeSpan.FromHours(2))
-            list.Add($"En uzun kesintisiz oturumun {Format.Duration(r.LongestSession)} sürdü. Uzun oturumları kısa molalarla bölmek önerilir.");
+            list.Add(L.F($"En uzun kesintisiz oturumun {Format.Duration(r.LongestSession)} sürdü. Uzun oturumları kısa molalarla bölmek önerilir."));
 
         if (r.NightSeconds >= 15 * 60)
-            list.Add($"Gece geç saatlerde {D(r.NightSeconds)} kullanım var; bu uyku düzenini etkileyebilir.");
+            list.Add(L.F($"Gece geç saatlerde {D(r.NightSeconds)} kullanım var; bu uyku düzenini etkileyebilir."));
 
         var rem = r.Reminders;
         if (rem.Responded >= 3)
-            list.Add($"Yanıtladığın hatırlatmalar: %{rem.Done * 100.0 / rem.Responded:0} uygulandı, " +
-                     $"%{rem.Snoozed * 100.0 / rem.Responded:0} ertelendi, %{rem.Skipped * 100.0 / rem.Responded:0} atlandı.");
+            list.Add(L.F($"Yanıtladığın hatırlatmalar: %{rem.Done * 100.0 / rem.Responded:0} uygulandı, " +
+                     $"%{rem.Snoozed * 100.0 / rem.Responded:0} ertelendi, %{rem.Skipped * 100.0 / rem.Responded:0} atlandı."));
         return list;
     }
 }

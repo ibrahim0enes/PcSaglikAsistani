@@ -7,7 +7,7 @@ gizlilik sayfasına bağlantı verir.
 | Platform | Ne hazır | Sizin yapacağınız |
 |---|---|---|
 | GitHub Releases | `.github/workflows/release.yml`: etiket gönderilince kurulum + taşınabilir exe + SHA256SUMS | Depoyu açmak, göndermek, `v1.0.0` etiketi |
-| GitHub Pages | `site/` (tanıtım + gizlilik politikası), `.github/workflows/pages.yml` | Pages kaynağını "GitHub Actions" yapmak |
+| GitHub Pages | `site/` (Türkçe ve İngilizce tanıtım + gizlilik politikası), `.github/workflows/pages.yml` | Pages kaynağını "GitHub Actions" yapmak |
 | winget | `installer/winget/New-WingetManifest.ps1` | Betiği çalıştırıp `microsoft/winget-pkgs`'e PR açmak |
 | Microsoft Store | `installer/msix/` (paket tanımı, logolar, `build-msix.ps1`) | Partner Center hesabı, ad ayırma, paketi yüklemek |
 | itch.io | Aşağıdaki metinler | Proje sayfası açıp dosyaları yüklemek |
@@ -47,9 +47,10 @@ gizlilik sayfasına bağlantı verir.
 3. Adresler:
    - Tanıtım: `https://<kullanıcı>.github.io/PcSaglikAsistani/`
    - Gizlilik politikası: `https://<kullanıcı>.github.io/PcSaglikAsistani/gizlilik.html` (Store ve winget bunu ister)
+   - İngilizce: aynı adreste `en.html` ve `privacy.html`. Tarayıcısı Türkçe olmayan ziyaretçi `en.html`'e yönlendirilir.
 
-Sayfa, indirme düğmelerini GitHub'daki en son sürümden kendisi bulur. Store sayfası yayınlanınca `site/index.html`
-içindeki `STORE_URL` değerini doldurun.
+Sayfa, indirme düğmelerini GitHub'daki en son sürümden kendisi bulur. Store sayfası yayınlanınca `site/index.html` ve
+`site/en.html` içindeki `STORE_URL` değerini doldurun.
 
 ## 3. winget
 
@@ -68,6 +69,7 @@ Betik kurulum dosyasını sürüm sayfasından indirip SHA-256 özetini alır ve
 
 Microsoft'un otomatik denetimleri ve inceleme birkaç gün sürebilir. Kabul edilince kullanıcılar şöyle kurar:
 `winget install pcsaglikasistani`.
+Kabul edilince `site/index.html` ve `site/en.html` içindeki `WINGET_READY` değerini `true` yapın; sitede komut görünür.
 
 Yeni sürümlerde: `wingetcreate update <PaketKimliği> -u <yeni kurulum URL'si> -v <sürüm> --submit`.
 
@@ -97,7 +99,8 @@ Store sürümündeki farklar (kod çalışma anında algılar):
 - **Özellikler (Properties):** Kategori **Yardımcı programlar ve araçlar**; gizlilik politikası URL'si (bkz. 2. adım)
 - **Yaş derecelendirmesi:** anket; kullanıcı içeriği, sohbet, satın alma, konum yok → genellikle 3+
 - **Paketler:** `.msix` dosyasını sürükleyin
-- **Mağaza listesi (Türkçe):** aşağıdaki metinler + en az 1 ekran görüntüsü (1366×768 veya üstü, PNG)
+- **Mağaza listesi:** Paket 11 dil bildirir (`AppxManifest.template.xml` → `Resources`). Türkçe ve İngilizce liste için
+  aşağıdaki metinler + en az 1 ekran görüntüsü (1366×768 veya üstü, PNG). Diğer diller için liste isteğe bağlıdır.
 - **Gönderim seçenekleri → Kısıtlı yetenekler (runFullTrust) gerekçesi:** aşağıda
 - Onay genellikle 1-3 iş günü sürer.
 
@@ -145,15 +148,22 @@ Günlük hedefler ve sınırlar koyabilir, haftalık özet alabilirsiniz.
 **Güvenli otomatik kapatma:** Bilgisayar gerçekten boştaysa (indirme, video, sunum vb. yoksa) önce uyarır, sonra uyku veya
 kapatma uygular. İptal etmek tek tıktır; açık işiniz asla zorla kapatılmaz.
 
+**İş bitince uyut:** Yapay zeka, render veya indirme gece bitince bilgisayar sabaha kadar boşuna açık kalmaz. İzlenecek uygulamayı
+veya klasörü seçersiniz; iş gerçekten bitince uygulama önce uyarır, sonra bilgisayarı uyutur ve döndüğünüzde özet gösterir.
+
 **Bakım önerileri:** Dolan diskler, bekleyen güncellemeler, başlangıç uygulamaları ve disk sağlığı için öneriler. Geçici
 dosya temizliği yalnızca ne silineceğini gösterip onayınızı aldıktan sonra yapılır.
 
 **Gizlilik:** Tüm veriler yalnızca bilgisayarınızda saklanır, internete hiçbir veri gönderilmez. Klavyede yazdıklarınız
 asla kaydedilmez; pencere başlıkları tutulmaz. Kayıt defterini veya sistem dosyalarını kurcalayan "optimizasyon" yapmaz.
 
+**Diller:** Türkçe, İngilizce, Çince (Basitleştirilmiş), Hintçe, İspanyolca, Arapça, Fransızca, Portekizce (Brezilya), Rusça,
+Almanca ve Japonca.
+
 Ücretsiz, reklamsız ve açık kaynaktır (MIT).
 
 ### Özellik listesi (Store "Features")
+- İş bitince uyut: yapay zeka, render veya indirme bitince bilgisayarı uyutma
 - CPU, bellek, disk, GPU ve sıcaklığın canlı izlenmesi
 - 24 saatlik ve 7 günlük performans grafikleri
 - "Neden?" açıklamaları ve Sağlık Skoru
@@ -163,14 +173,60 @@ asla kaydedilmez; pencere başlıkları tutulmaz. Kayıt defterini veya sistem d
 - Günlük hedefler, sınırlar ve haftalık özet
 - Uyarılı, iptal edilebilir güvenli otomatik uyku/kapatma
 - Onaylı geçici dosya temizliği ve bakım önerileri
-- Açık ve koyu tema
+- 11 dil, açık ve koyu tema
 - Tüm veriler yerelde; internete veri gönderilmez
 
 ### Arama terimleri (Store, en fazla 7)
 mola hatırlatıcı · ekran süresi · sistem izleme · ergonomi · otomatik kapatma · kullanım raporu · pc sağlık
 
 ### Sürüm notları (1.0.0)
-İlk sürüm: sistem sağlığı izleme ve grafikler, mola hatırlatmaları, kullanım raporları, güvenli otomatik kapatma, bakım önerileri.
+İlk sürüm: sistem sağlığı izleme ve grafikler, mola hatırlatmaları, kullanım raporları, güvenli otomatik kapatma,
+"İş bitince uyut", bakım önerileri ve 11 dil.
+
+### İngilizce metinler (Store, itch.io)
+
+**Ad:** PC Health Assistant
+
+**Short description:** Watches your computer's health, reminds you to take breaks, reports app usage and puts the PC to sleep when your
+job is done. All data stays on your computer.
+
+**Description:**
+
+PC Health Assistant is a light system tray app that helps you use your computer efficiently and healthily.
+
+**Sleep when done:** An AI task, render or download finishes at night, but the computer stays on until morning. Pick the app or folder to
+watch: when the job is really done, the app warns you, puts the computer to sleep and shows a summary when you return.
+
+**System health:** Live CPU, memory, disk, GPU and temperatures, 24-hour and 7-day charts, plain "Why?" explanations and a Health Score
+that shows the state at a glance.
+
+**Healthy use:** 20-20-20 eye breaks, posture, movement and water reminders. It detects your real breaks, warns gently during long
+sessions and respects the Windows "Do not disturb" setting.
+
+**Usage reports:** See how much time you spend in each app, by category (productive, entertainment, communication…). Set daily goals and
+limits and get a weekly summary.
+
+**Safe auto shutdown:** If the computer is really idle (no download, video or presentation), it warns first, then sleeps or shuts down.
+One click cancels it; your open work is never force-closed.
+
+**Maintenance tips:** Advice on full disks, pending updates, startup apps and disk health. Temporary files are cleaned only after showing
+what will be deleted and getting your approval.
+
+**Privacy:** All data is stored only on your computer and nothing is sent to the internet. What you type is never recorded; window titles
+are not kept. No "optimizer" tricks that touch the registry or system files.
+
+**Languages:** English, Turkish, Chinese (Simplified), Hindi, Spanish, Arabic, French, Portuguese (Brazil), Russian, German, Japanese.
+
+Free, no ads, open source (MIT).
+
+**Features:** Sleep when done (AI, render, download) · Live CPU, memory, disk, GPU and temperature · 24-hour and 7-day charts · "Why?"
+explanations and Health Score · Eye, posture, movement and water breaks · Per-app usage reports · Daily goals, limits and weekly summary ·
+Cancelable auto sleep/shutdown · Maintenance tips · 11 languages, light and dark theme · All data stays local
+
+**Search terms:** break reminder · screen time · system monitor · ergonomics · auto shutdown · sleep when done · pc health
+
+**Release notes (1.0.0):** First release: system health and charts, break reminders, usage reports, safe auto shutdown, Sleep when done,
+maintenance tips and 11 languages.
 
 ### Kısıtlı yetenek gerekçesi (runFullTrust)
 PC Sağlık Asistanı bir WPF masaüstü uygulamasıdır ve MSIX ile paketlenmiştir. runFullTrust, uygulamanın masaüstü (Win32)

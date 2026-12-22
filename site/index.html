@@ -5,11 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PC Sağlık Asistanı: bilgisayarınız ve sağlığınız için Windows asistanı</title>
   <meta name="description" content="Sistem sağlığını izleyen, mola hatırlatan, kullanım raporu çıkaran ve boşta kalan bilgisayarı güvenle kapatan ücretsiz, açık kaynak Windows uygulaması. Tüm veriler bilgisayarınızda kalır.">
+  <link rel="alternate" hreflang="tr" href="index.html">
+  <link rel="alternate" hreflang="en" href="en.html">
   <link rel="icon" href="favicon.ico">
+  <script>
+    // Türkçe kullanmayan ziyaretçi İngilizce sayfaya gider; "Türkçe" bağlantısı (?tr) ile gelen burada kalır.
+    if (!location.search && !(navigator.languages || [navigator.language]).some(l => /^tr\b/i.test(l))) location.replace("en.html");
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
+    <p class="lang">Türkçe · <a href="en.html" lang="en">English</a></p>
     <div class="brand"><img src="favicon.ico" alt=""><h1>PC Sağlık Asistanı</h1></div>
     <p class="lead">Bilgisayarınızın sağlığını izler, gözlerinizi ve duruşunuzu korumak için mola hatırlatır, gününüzü nasıl
       geçirdiğinizi gösterir ve unutulan bilgisayarı güvenle kapatır. Ücretsiz, açık kaynak, reklamsız.</p>
@@ -20,14 +27,18 @@
       <a class="btn" id="source" href="#">Kaynak kod</a>
     </div>
     <p class="note" id="version">Windows 10 (2004+) ve Windows 11, 64 bit. .NET kurmanız gerekmez.</p>
-    <p class="note">winget ile: </p>
-    <pre>winget install PcSaglikAsistani</pre>
+    <p class="note">Arayüz 11 dilde: Türkçe, English, 简体中文, हिन्दी, Español, العربية, Français, Português, Русский, Deutsch, 日本語.</p>
+    <div id="winget" hidden>
+      <p class="note">winget ile:</p>
+      <pre>winget install PcSaglikAsistani</pre>
+    </div>
   </header>
 
   <main>
     <section>
       <h2>Neler yapar?</h2>
       <div class="grid">
+        <div class="card"><h3>İş bitince uyut</h3><p>Yapay zeka, render veya indirme gece bitince bilgisayar sabaha kadar boşuna açık kalmasın: işi seçin, bitince uyarır ve uyutur.</p></div>
         <div class="card"><h3>Sistem sağlığı</h3><p>CPU, bellek, disk, GPU ve sıcaklıkları canlı izler; 24 saatlik ve 7 günlük grafikler, anlaşılır "Neden?" açıklamaları ve bir Sağlık Skoru sunar.</p></div>
         <div class="card"><h3>Mola hatırlatmaları</h3><p>20-20-20 göz molası, duruş, hareket ve su hatırlatmaları. Gerçek molalarınızı algılar, uzun kullanımda nazikçe uyarır.</p></div>
         <div class="card"><h3>Kullanım raporları</h3><p>Hangi uygulamada ne kadar zaman geçirdiğinizi kategorilerle gösterir; günlük hedefler, sınırlar ve haftalık özet.</p></div>
@@ -69,8 +80,11 @@
     })();
     // Microsoft Store sayfası yayınlandığında buraya yazın (ör. "https://apps.microsoft.com/detail/9XXXXXXXXXXX").
     const STORE_URL = "";
+    // winget paketi kabul edildiğinde true yapın; komut o zaman görünür.
+    const WINGET_READY = false;
 
     const $ = id => document.getElementById(id);
+    if (WINGET_READY) $("winget").hidden = false;
     if (STORE_URL) { $("store").href = STORE_URL; $("store").hidden = false; }
     if (REPO) {
       const gh = `https://github.com/${REPO}`;

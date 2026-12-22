@@ -1,4 +1,6 @@
-﻿using System.Runtime.InteropServices;
+using PcSaglik.Core.Localization;
+
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using PcSaglik.Core.Analysis;
 
@@ -32,17 +34,17 @@ public sealed class CleanupService(ILogger<CleanupService> log)
             var expected = Path.GetFullPath(Path.Combine(local, "Temp")).TrimEnd(Path.DirectorySeparatorChar);
             if (string.IsNullOrEmpty(local) || !string.Equals(temp, expected, StringComparison.OrdinalIgnoreCase))
             {
-                reason = $"Geçici klasör beklenmeyen bir konumda ({temp}); güvenlik için temizlik yapılmaz.";
+                reason = L.F($"Geçici klasör beklenmeyen bir konumda ({temp}); güvenlik için temizlik yapılmaz.");
                 return null;
             }
             var info = new DirectoryInfo(temp);
-            if (!info.Exists) { reason = "Geçici klasör bulunamadı."; return null; }
-            if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) { reason = "Geçici klasör bir bağlantı noktası; güvenlik için temizlik yapılmaz."; return null; }
+            if (!info.Exists) { reason = L.T("Geçici klasör bulunamadı."); return null; }
+            if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) { reason = L.T("Geçici klasör bir bağlantı noktası; güvenlik için temizlik yapılmaz."); return null; }
             return temp;
         }
         catch (Exception ex)
         {
-            reason = "Geçici klasör belirlenemedi: " + ex.Message;
+            reason = L.T("Geçici klasör belirlenemedi: ") + ex.Message;
             return null;
         }
     }
@@ -185,7 +187,7 @@ public sealed class CleanupService(ILogger<CleanupService> log)
         if (hr != 0)
         {
             log.LogWarning("Geri Dönüşüm Kutusu boşaltılamadı: 0x{Hr:X8}", hr);
-            return new CleanupResult(0, 0, 0, 0, $"Geri Dönüşüm Kutusu boşaltılamadı (hata 0x{hr:X8}).");
+            return new CleanupResult(0, 0, 0, 0, L.F($"Geri Dönüşüm Kutusu boşaltılamadı (hata 0x{hr:X8})."));
         }
         var (after, afterItems) = QueryRecycleBin();
         log.LogInformation("Geri Dönüşüm Kutusu boşaltıldı: {Items} öğe, {Bytes} bayt", items - afterItems, bytes - after);

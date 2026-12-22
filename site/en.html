@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PC Health Assistant: a Windows assistant for your computer and for you</title>
+  <meta name="description" content="Free, open-source Windows app that monitors system health, reminds you to take breaks, reports app usage and puts the computer to sleep when your job is done. All data stays on your computer.">
+  <link rel="alternate" hreflang="tr" href="index.html">
+  <link rel="alternate" hreflang="en" href="en.html">
+  <link rel="icon" href="favicon.ico">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <p class="lang"><a href="index.html?tr" lang="tr">Türkçe</a> · English</p>
+    <div class="brand"><img src="favicon.ico" alt=""><h1>PC Health Assistant</h1></div>
+    <p class="lead">Keeps an eye on your computer's health, reminds you to rest your eyes and fix your posture, shows where your day
+      went and safely turns off a forgotten computer. Free, open source, no ads.</p>
+    <div class="actions">
+      <a class="btn primary" id="download" href="#">Download installer</a>
+      <a class="btn" id="portable" href="#">Portable version</a>
+      <a class="btn" id="store" href="#" hidden>Microsoft Store</a>
+      <a class="btn" id="source" href="#">Source code</a>
+    </div>
+    <p class="note" id="version">Windows 10 (2004+) and Windows 11, 64-bit. No .NET installation needed.</p>
+    <p class="note">The app is available in 11 languages: English, Türkçe, 简体中文, हिन्दी, Español, العربية, Français, Português, Русский, Deutsch, 日本語.</p>
+    <div id="winget" hidden>
+      <p class="note">With winget:</p>
+      <pre>winget install PcSaglikAsistani</pre>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>What does it do?</h2>
+      <div class="grid">
+        <div class="card"><h3>Sleep when done</h3><p>An AI task, render or download finishes at night, but the computer stays on until morning. Pick the job: when it finishes, the app warns you and puts the computer to sleep.</p></div>
+        <div class="card"><h3>System health</h3><p>Live CPU, memory, disk, GPU and temperatures, 24-hour and 7-day charts, plain "Why?" explanations and a Health Score.</p></div>
+        <div class="card"><h3>Break reminders</h3><p>20-20-20 eye breaks, posture, movement and water reminders. Detects your real breaks and warns gently during long sessions.</p></div>
+        <div class="card"><h3>Usage reports</h3><p>Shows how much time you spend in each app, by category, with daily goals, limits and a weekly summary.</p></div>
+        <div class="card"><h3>Safe auto shutdown</h3><p>Suggests sleep or shutdown when the computer is really idle. It warns first, lets you cancel and never force-closes your open work.</p></div>
+        <div class="card"><h3>Maintenance tips</h3><p>Advice on disk space, startup apps, updates and more. Temporary files are cleaned only with your approval.</p></div>
+        <div class="card"><h3>Light</h3><p>Runs in the system tray, designed to stay under 1% CPU and 100 MB of memory in the background.</p></div>
+      </div>
+    </section>
+
+    <section class="privacy">
+      <h2>Privacy</h2>
+      <ul>
+        <li>All data is stored only on your computer; the app sends nothing to the internet.</li>
+        <li>What you type is never recorded; only the time of the last input is used.</li>
+        <li>Window titles are not recorded; only the app name (e.g. <code>chrome.exe</code>) and the time spent.</li>
+        <li>No "optimizer" tricks that touch the registry or system files.</li>
+      </ul>
+      <p><a href="privacy.html">Full privacy policy</a></p>
+    </section>
+
+    <section>
+      <h2>SmartScreen warning</h2>
+      <p>The installer is not code-signed, so Windows may show an "unrecognized app" warning. Choose <strong>More info → Run anyway</strong>
+        to continue. You can check that the file is unchanged with <code>SHA256SUMS.txt</code> on the release page.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>PC Health Assistant (PC Sağlık Asistanı) is released under the MIT license. <a href="privacy.html">Privacy</a> · <a id="issues" href="#">Report a problem</a></p>
+  </footer>
+
+  <script>
+    // index.html ile aynı betik: depo adresi GitHub Pages adresinden çıkarılır.
+    // Başka bir adreste yayınlanırsa REPO'yu elle yazın (ör. "kullanici/depo").
+    const REPO = (() => {
+      const owner = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "";
+      const repo = location.pathname.split("/").filter(Boolean)[0] || "";
+      return owner && repo ? `${owner}/${repo}` : "";
+    })();
+    // Microsoft Store sayfası yayınlandığında buraya yazın (ör. "https://apps.microsoft.com/detail/9XXXXXXXXXXX").
+    const STORE_URL = "";
+    // winget paketi kabul edildiğinde true yapın; komut o zaman görünür.
+    const WINGET_READY = false;
+
+    const $ = id => document.getElementById(id);
+    if (WINGET_READY) $("winget").hidden = false;
+    if (STORE_URL) { $("store").href = STORE_URL; $("store").hidden = false; }
+    if (REPO) {
+      const gh = `https://github.com/${REPO}`;
+      $("source").href = gh;
+      $("issues").href = `${gh}/issues`;
+      $("download").href = $("portable").href = `${gh}/releases/latest`;
+      fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(rel => {
+          const find = re => rel.assets.find(a => re.test(a.name));
+          const setup = find(/Kurulum.*\.exe$/i), portable = find(/Tasinabilir.*\.exe$/i);
+          if (setup) $("download").href = setup.browser_download_url;
+          if (portable) $("portable").href = portable.browser_download_url;
+          $("version").textContent = `Version ${rel.tag_name.replace(/^v/, "")} · ` + $("version").textContent;
+        })
+        .catch(() => {});
+    }
+  </script>
+</body>
+</html>

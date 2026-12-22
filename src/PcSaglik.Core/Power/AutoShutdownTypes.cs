@@ -1,4 +1,5 @@
 using PcSaglik.Core.Settings;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.Core.Power;
 
@@ -24,7 +25,7 @@ public sealed record AutoShutdownStatus(
     IReadOnlyList<string> Blockers,
     DateTime? Until = null)
 {
-    public static readonly AutoShutdownStatus Initial = new(AutoShutdownState.Disabled, "Kapalı", TimeSpan.Zero, TimeSpan.Zero, []);
+    public static AutoShutdownStatus Initial => new(AutoShutdownState.Disabled, L.T("Kapalı"), TimeSpan.Zero, TimeSpan.Zero, []);
 }
 
 /// <summary>Başlamış bir geri sayım.</summary>
@@ -48,32 +49,32 @@ public static class PowerText
 {
     public static string ActionName(PowerAction a) => a switch
     {
-        PowerAction.Sleep => "Uyku",
-        PowerAction.Hibernate => "Hazırda Beklet",
-        PowerAction.Shutdown => "Kapat",
+        PowerAction.Sleep => L.T("Uyku"),
+        PowerAction.Hibernate => L.T("Hazırda Beklet"),
+        PowerAction.Shutdown => L.T("Kapat##bilgisayar"),
         _ => a.ToString(),
     };
 
     /// <summary>"Bilgisayar uyku moduna geçecek" gibi başlık.</summary>
     public static string WillHappen(PowerAction a) => a switch
     {
-        PowerAction.Sleep => "Bilgisayar uyku moduna geçecek",
-        PowerAction.Hibernate => "Bilgisayar hazırda bekletilecek",
-        PowerAction.Shutdown => "Bilgisayar kapatılacak",
+        PowerAction.Sleep => L.T("Bilgisayar uyku moduna geçecek"),
+        PowerAction.Hibernate => L.T("Bilgisayar hazırda bekletilecek"),
+        PowerAction.Shutdown => L.T("Bilgisayar kapatılacak"),
         _ => a.ToString(),
     };
 
     public static string EventName(PowerEventKind k) => k switch
     {
-        PowerEventKind.CountdownStarted => "Geri sayım başladı",
-        PowerEventKind.Cancelled => "İptal edildi",
-        PowerEventKind.Snoozed => "Ertelendi",
-        PowerEventKind.Executed => "Uygulandı",
-        PowerEventKind.Simulated => "Simüle edildi (test)",
-        PowerEventKind.Failed => "Başarısız",
-        PowerEventKind.Blocked => "Engellendi",
-        PowerEventKind.Paused => "Geçici durduruldu",
-        PowerEventKind.Resumed => "Sürdürüldü",
+        PowerEventKind.CountdownStarted => L.T("Geri sayım başladı"),
+        PowerEventKind.Cancelled => L.T("İptal edildi"),
+        PowerEventKind.Snoozed => L.T("Ertelendi"),
+        PowerEventKind.Executed => L.T("Uygulandı"),
+        PowerEventKind.Simulated => L.T("Simüle edildi (test)"),
+        PowerEventKind.Failed => L.T("Başarısız"),
+        PowerEventKind.Blocked => L.T("Engellendi"),
+        PowerEventKind.Paused => L.T("Geçici durduruldu"),
+        PowerEventKind.Resumed => L.T("Sürdürüldü"),
         _ => k.ToString(),
     };
 }

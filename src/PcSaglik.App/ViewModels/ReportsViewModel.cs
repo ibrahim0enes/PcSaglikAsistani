@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -30,10 +32,10 @@ public sealed partial class AppRowViewModel : ObservableObject
         Id = a.App;
         Name = a.DisplayName;
         Time = Format.Duration(TimeSpan.FromSeconds(a.Seconds));
-        Share = a.Share >= 0.01 ? $"%{a.Share * 100:0}" : "<%1";
+        Share = a.Share >= 0.01 ? L.F($"%{a.Share * 100:0}") : L.T("<%1");
         BarWidth = maxSeconds > 0 ? Math.Max(2, 160 * a.Seconds / maxSeconds) : 0;
         Options = options;
-        Note = a.IsBrowser ? "Tarayıcı: siteler takip edilmez, bu yüzden tek kalem olarak görünür." : null;
+        Note = a.IsBrowser ? L.T("Tarayıcı: siteler takip edilmez, bu yüzden tek kalem olarak görünür.") : null;
         Suggested = !a.UserAssigned;
         SelectedCategory = options.FirstOrDefault(o => o.Id == a.CategoryId) ?? options[^1];
         BarBrush = SelectedCategory.Brush;
@@ -95,8 +97,8 @@ public sealed partial class ReportsViewModel : PageViewModel
     private void OnSettingsChanged(AppSettings _) => _dispatcher.BeginInvoke(() => { if (!_disposed) Load(); });
 
     public string PrivacyNote =>
-        "Yalnızca ön plandaki uygulamanın adı ve süresi kaydedilir. Pencere başlıkları, açtığın siteler, belgeler ve yazdıkların " +
-        "kaydedilmez. Tüm veriler bu bilgisayarda kalır.";
+        L.T("Yalnızca ön plandaki uygulamanın adı ve süresi kaydedilir. Pencere başlıkları, açtığın siteler, belgeler ve yazdıkların " +
+        "kaydedilmez. Tüm veriler bu bilgisayarda kalır.");
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWeekly))] public partial bool IsDaily { get; set; } = true;
     public bool IsWeekly { get => !IsDaily; set => IsDaily = !value; }
@@ -183,7 +185,7 @@ public sealed partial class ReportsViewModel : PageViewModel
             if (t.Exception is not null)
             {
                 HasData = false;
-                EmptyText = "Rapor hazırlanamadı. Ayrıntılar günlük dosyasında.";
+                EmptyText = L.T("Rapor hazırlanamadı. Ayrıntılar günlük dosyasında.");
                 return;
             }
             Apply(t.Result, now);
@@ -211,33 +213,33 @@ public sealed partial class ReportsViewModel : PageViewModel
         _report = r;
         var daily = r.Period.Kind == ReportPeriodKind.Day;
         HasData = r.HasData;
-        EmptyText = r.Period.Start > now ? "Bu dönem henüz gelmedi."
-            : TrackingDisabled ? "Uygulama takibi kapalı. Ayarlar → Kullanım raporları'ndan açabilirsin."
-            : r.IsPartial ? "Henüz kullanım kaydı yok. Bilgisayarı kullandıkça bu ekran dolacak."
-            : "Bu dönem için kullanım kaydı yok. (Uygulama takibi Aşama 4 ile başladı; daha eski günlerde veri bulunmaz.)";
+        EmptyText = r.Period.Start > now ? L.T("Bu dönem henüz gelmedi.")
+            : TrackingDisabled ? L.T("Uygulama takibi kapalı. Ayarlar → Kullanım raporları'ndan açabilirsin.")
+            : r.IsPartial ? L.T("Henüz kullanım kaydı yok. Bilgisayarı kullandıkça bu ekran dolacak.")
+            : L.T("Bu dönem için kullanım kaydı yok. (Kayıtlar, uygulama takibinin açık olduğu günlerde tutulur.)");
 
         TotalText = D(r.TotalSeconds);
         ChangeText = r.Change is { } ch
-            ? Math.Abs(ch) < 0.05 ? $"{r.ComparisonName} hemen hemen aynı"
-              : $"{(ch < 0 ? "▼" : "▲")} %{Math.Abs(ch) * 100:0} {r.ComparisonName} ({D(r.PreviousTotalSeconds)})"
-            : r.PreviousTotalSeconds > 0 ? $"Karşılaştırma için önceki dönemde yeterli veri yok ({D(r.PreviousTotalSeconds)})"
-            : "Karşılaştırma için önceki dönemde veri yok";
+            ? Math.Abs(ch) < 0.05 ? L.F($"{r.ComparisonName} hemen hemen aynı")
+              : L.F($"{(ch < 0 ? "▼" : "▲")} %{Math.Abs(ch) * 100:0} {r.ComparisonName} ({D(r.PreviousTotalSeconds)})")
+            : r.PreviousTotalSeconds > 0 ? L.F($"Karşılaştırma için önceki dönemde yeterli veri yok ({D(r.PreviousTotalSeconds)})")
+            : L.T("Karşılaştırma için önceki dönemde veri yok");
 
-        string Delta(int cur, int prev) => prev == 0 ? "" : cur == prev ? "öncekiyle aynı" : $"önceki: {prev}";
-        string DeltaT(TimeSpan cur, TimeSpan prev) => prev == TimeSpan.Zero ? "" : $"önceki: {Format.Duration(prev)}";
+        string Delta(int cur, int prev) => prev == 0 ? "" : cur == prev ? L.T("öncekiyle aynı") : L.F($"önceki: {prev}");
+        string DeltaT(TimeSpan cur, TimeSpan prev) => prev == TimeSpan.Zero ? "" : L.F($"önceki: {Format.Duration(prev)}");
         var rem = r.Reminders;
         var tiles = new List<StatTile>();
-        if (!daily) tiles.Add(new("Günlük ortalama", D(r.DailyAverageSeconds), $"{r.ActiveDays} günde kullanım"));
-        tiles.Add(new("Mola", r.Breaks.ToString(), Delta(r.Breaks, r.PreviousBreaks)));
-        tiles.Add(new("En uzun kesintisiz oturum", r.LongestSession > TimeSpan.Zero ? Format.Duration(r.LongestSession) : "—",
+        if (!daily) tiles.Add(new(L.T("Günlük ortalama"), D(r.DailyAverageSeconds), L.F($"{r.ActiveDays} günde kullanım")));
+        tiles.Add(new(L.T("Mola"), r.Breaks.ToString(), Delta(r.Breaks, r.PreviousBreaks)));
+        tiles.Add(new(L.T("En uzun kesintisiz oturum"), r.LongestSession > TimeSpan.Zero ? Format.Duration(r.LongestSession) : "—",
             DeltaT(r.LongestSession, r.PreviousLongestSession)));
-        tiles.Add(new("Hatırlatmalar", rem.Shown == 0 ? "—" : $"{rem.Done} / {rem.Shown}",
-            rem.Shown == 0 ? "Gösterilen hatırlatma yok" : $"uygulandı · {rem.Snoozed} ertelendi · {rem.Skipped} atlandı"));
-        if (r.NightSeconds > 0) tiles.Add(new("Gece kullanımı", D(r.NightSeconds), "gece uyarısı saatleri içinde"));
+        tiles.Add(new(L.T("Hatırlatmalar"), rem.Shown == 0 ? "—" : $"{rem.Done} / {rem.Shown}",
+            rem.Shown == 0 ? L.T("Gösterilen hatırlatma yok") : L.F($"uygulandı · {rem.Snoozed} ertelendi · {rem.Skipped} atlandı")));
+        if (r.NightSeconds > 0) tiles.Add(new(L.T("Gece kullanımı"), D(r.NightSeconds), L.T("gece uyarısı saatleri içinde")));
         Tiles = tiles;
 
         Slices = r.Categories.Where(c => c.Seconds > 0)
-            .Select(c => new ChartSlice(c.Name, c.Seconds, ParseColor(c.Color), $"{D(c.Seconds)} · %{c.Share * 100:0}")).ToList();
+            .Select(c => new ChartSlice(c.Name, c.Seconds, ParseColor(c.Color), L.F($"{D(c.Seconds)} · %{c.Share * 100:0}"))).ToList();
 
         CategoryRows = r.Categories.Where(c => c.Seconds > 0 || c.GoalMinutes > 0 || c.LimitMinutes > 0).Select(c =>
         {
@@ -250,12 +252,12 @@ public sealed partial class ReportsViewModel : PageViewModel
                 if (daily)
                 {
                     progress = Math.Min(1, c.Seconds / (double)lim);
-                    goal = c.Seconds >= lim ? $"Sınır ({D(lim)}) {D(c.Seconds - lim)} aşıldı" : $"Sınır {D(lim)} · {D(lim - c.Seconds)} kaldı";
+                    goal = c.Seconds >= lim ? L.F($"Sınır ({D(lim)}) {D(c.Seconds - lim)} aşıldı") : L.F($"Sınır {D(lim)} · {D(lim - c.Seconds)} kaldı");
                     level = c.Seconds >= lim ? StatusLevel.Warning : StatusLevel.Good;
                 }
                 else
                 {
-                    goal = c.DaysOverLimit > 0 ? $"Günlük sınır ({D(lim)}) {c.DaysOverLimit} gün aşıldı" : $"Günlük sınır ({D(lim)}) hiç aşılmadı";
+                    goal = c.DaysOverLimit > 0 ? L.F($"Günlük sınır ({D(lim)}) {c.DaysOverLimit} gün aşıldı") : L.F($"Günlük sınır ({D(lim)}) hiç aşılmadı");
                     level = c.DaysOverLimit > 0 ? StatusLevel.Warning : StatusLevel.Good;
                 }
             }
@@ -265,20 +267,20 @@ public sealed partial class ReportsViewModel : PageViewModel
                 if (daily)
                 {
                     progress = Math.Min(1, c.Seconds / (double)g);
-                    goal = c.Seconds >= g ? $"Hedefe ulaşıldı ({D(g)})" : $"Hedef {D(g)} · %{c.Seconds * 100.0 / g:0}";
+                    goal = c.Seconds >= g ? L.F($"Hedefe ulaşıldı ({D(g)})") : L.F($"Hedef {D(g)} · %{c.Seconds * 100.0 / g:0}");
                 }
-                else goal = $"Günlük hedefe ({D(g)}) {c.DaysGoalReached} gün ulaşıldı";
+                else goal = L.F($"Günlük hedefe ({D(g)}) {c.DaysGoalReached} gün ulaşıldı");
                 level = StatusLevel.Good;
             }
             var change = c.PreviousSeconds > 0 && r.Change is not null
-                ? $"önceki: {D(c.PreviousSeconds)}" : "";
-            return new CategoryRow(c.Name, BrushOf(c.Color), D(c.Seconds), c.Seconds > 0 ? $"%{c.Share * 100:0}" : "", goal, progress, level, change);
+                ? L.F($"önceki: {D(c.PreviousSeconds)}") : "";
+            return new CategoryRow(c.Name, BrushOf(c.Color), D(c.Seconds), c.Seconds > 0 ? L.F($"%{c.Share * 100:0}") : "", goal, progress, level, change);
         }).ToList();
 
         SeriesColors = r.Categories.Select(c => ParseColor(c.Color)).ToList();
         TimelineBars = r.Timeline.Select(b =>
         {
-            var label = daily ? $"{b.Start:HH}:00 – {b.Start.AddHours(1):HH}:00" : b.Start.ToString("d MMMM dddd", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+            var label = daily ? $"{b.Start:HH}:00 – {b.Start.AddHours(1):HH}:00" : b.Start.ToString(L.T("d MMMM dddd"), L.Culture);
             var parts = r.Categories.Select((c, i) => (c.Name, Sec: b.SecondsPerCategory[i])).Where(x => x.Sec > 0)
                 .Select(x => $"{x.Name}: {D(x.Sec)}");
             var tip = b.Total > 0 ? $"{label} · {D(b.Total)}\n{string.Join("\n", parts)}" : label;
@@ -286,14 +288,14 @@ public sealed partial class ReportsViewModel : PageViewModel
         }).ToList();
         HighlightIndex = r.IsPartial ? daily ? now.Hour : (int)(now.Date - r.Period.Start).TotalDays : -1;
         LabelEvery = daily ? 3 : 1;
-        TimelineTitle = daily ? "Gün içinde (saat saat)" : "Hafta boyunca (gün gün)";
+        TimelineTitle = daily ? L.T("Gün içinde (saat saat)") : L.T("Hafta boyunca (gün gün)");
 
         BuildApps(r);
         Highlights = r.Highlights;
 
         var cur = _usage.CurrentApp;
         CurrentApp = r.IsPartial && cur is not null
-            ? $"Şu an: {cur.DisplayName} ({_settings.Current.Usage.Category(AppCategoryCatalog.Resolve(cur.Id, _settings.Current.Usage)).Name})"
+            ? L.F($"Şu an: {L.Maybe(cur.DisplayName)} ({_settings.Current.Usage.Category(AppCategoryCatalog.Resolve(cur.Id, _settings.Current.Usage)).DisplayName})")
             : null;
 
         if (periodChanged) AnimationKey = r.Period;
@@ -301,7 +303,7 @@ public sealed partial class ReportsViewModel : PageViewModel
 
     private void BuildApps(UsageReport r)
     {
-        var options = _settings.Current.Usage.Categories.Select(c => new CategoryOption(c.Id, c.Name, BrushOf(c.Color))).ToList();
+        var options = _settings.Current.Usage.Categories.Select(c => new CategoryOption(c.Id, c.DisplayName, BrushOf(c.Color))).ToList();
         var max = r.Apps.Count > 0 ? r.Apps[0].Seconds : 0;
         var visible = ShowAllApps ? r.Apps : r.Apps.Take(12);
         Apps = visible.Select(a => new AppRowViewModel(a, options, max, OnCategoryChanged)).ToList();

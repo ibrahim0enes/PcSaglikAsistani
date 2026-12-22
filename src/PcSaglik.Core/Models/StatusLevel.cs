@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 namespace PcSaglik.Core.Models;
 
 /// <summary>Renk kodlu durum: İyi / Dikkat / Kritik. Unknown = veri yok.</summary>
@@ -13,10 +15,10 @@ public static class StatusLevelExtensions
 {
     public static string ToTurkish(this StatusLevel level) => level switch
     {
-        StatusLevel.Good => "İyi",
-        StatusLevel.Warning => "Dikkat",
-        StatusLevel.Critical => "Kritik",
-        _ => "Veri yok",
+        StatusLevel.Good => L.T("İyi"),
+        StatusLevel.Warning => L.T("Dikkat"),
+        StatusLevel.Critical => L.T("Kritik"),
+        _ => L.T("Veri yok"),
     };
 
     public static StatusLevel Max(StatusLevel a, StatusLevel b) => (StatusLevel)Math.Max((int)a, (int)b);

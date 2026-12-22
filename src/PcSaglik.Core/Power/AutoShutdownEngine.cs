@@ -1,3 +1,5 @@
+using PcSaglik.Core.Localization;
+
 using System.Globalization;
 using PcSaglik.Core.Abstractions;
 using PcSaglik.Core.Models;
@@ -32,7 +34,7 @@ public sealed class AutoShutdownEngine
     /// <summary>Pencere işlemi tetiklemezse motor bu kadar gecikmeyle kendisi tetikler.</summary>
     public static readonly TimeSpan ExecuteGrace = TimeSpan.FromSeconds(5);
 
-    private static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+    private static CultureInfo Tr => L.Culture;
 
     private readonly IClock _clock;
     private readonly object _gate = new();
@@ -114,7 +116,7 @@ public sealed class AutoShutdownEngine
             if (_countdown is { } cd)
             {
                 Status = new(AutoShutdownState.Countdown,
-                    $"Geri sayım: {PowerText.ActionName(cd.Action)} • {Math.Max(0, (int)(cd.Deadline - now).TotalSeconds)} sn",
+                    L.F($"Geri sayım: {PowerText.ActionName(cd.Action)} • {Math.Max(0, (int)(cd.Deadline - now).TotalSeconds)} sn"),
                     x.InputIdle, RequiredIdle(now), [], cd.Deadline);
                 if (now >= cd.Deadline + ExecuteGrace && TakeCountdown(now) is { } due)
                 {
@@ -124,33 +126,33 @@ public sealed class AutoShutdownEngine
                 return null;
             }
 
-            if (!s.Enabled) return Idle(AutoShutdownState.Disabled, "Kapalı", now);
+            if (!s.Enabled) return Idle(AutoShutdownState.Disabled, L.T("Kapalı"), now);
             if (s.PausedUntil is { } p && p > now)
-                return Idle(AutoShutdownState.Paused, $"Geçici olarak durduruldu ({Until(p, now)})", now, p);
+                return Idle(AutoShutdownState.Paused, L.F($"Geçici olarak durduruldu ({Until(p, now)})"), now, p);
             if (_snoozedUntil is { } z && z > now)
-                return Idle(AutoShutdownState.Snoozed, $"Ertelendi ({Until(z, now)})", now, z);
+                return Idle(AutoShutdownState.Snoozed, L.F($"Ertelendi ({Until(z, now)})"), now, z);
             if (!_armed)
-                return Idle(AutoShutdownState.Waiting, "İşlem uygulandı; kullanıcı dönünce yeniden başlar", now);
+                return Idle(AutoShutdownState.Waiting, L.T("İşlem uygulandı; kullanıcı dönünce yeniden başlar"), now);
             if (s.OnlyDuringWindow && !InWindow(s, now))
                 return Idle(AutoShutdownState.OutsideHours,
-                    $"Yalnızca {s.WindowStart:HH\\:mm}–{s.WindowEnd:HH\\:mm} arasında çalışır", now);
+                    L.F($"Yalnızca {s.WindowStart:HH\\:mm}–{s.WindowEnd:HH\\:mm} arasında çalışır"), now);
 
             var required = RequiredIdle(now);
             var reasons = new List<string>(x.Blockers);
             var (cpu, disk, net, gpu) = Averages();
             if (cpu > s.CpuMaxPercent)
-                reasons.Add($"İşlemci meşgul (ort. %{cpu.ToString("0", Tr)}): derleme, render veya arka plan işi sürüyor olabilir");
+                reasons.Add(L.F($"İşlemci meşgul (ort. %{cpu.ToString("0", Tr)}): derleme, render veya arka plan işi sürüyor olabilir"));
             if (disk > s.DiskMaxMBps * 1024 * 1024)
-                reasons.Add($"Disk etkinliği yüksek (ort. {Format.Rate(disk)}): kopyalama veya kurulum sürüyor olabilir");
+                reasons.Add(L.F($"Disk etkinliği yüksek (ort. {Format.Rate(disk)}): kopyalama veya kurulum sürüyor olabilir"));
             if (net > s.NetMaxKBps * 1024)
-                reasons.Add($"Ağ trafiği var (ort. {Format.Rate(net)}): indirme veya yükleme sürüyor olabilir");
+                reasons.Add(L.F($"Ağ trafiği var (ort. {Format.Rate(net)}): indirme veya yükleme sürüyor olabilir"));
             if (gpu > s.GpuMaxPercent)
-                reasons.Add($"Ekran kartı meşgul (ort. %{gpu.ToString("0", Tr)}): render veya oyun sürüyor olabilir");
+                reasons.Add(L.F($"Ekran kartı meşgul (ort. %{gpu.ToString("0", Tr)}): render veya oyun sürüyor olabilir"));
 
             if (reasons.Count > 0)
             {
                 _quietSince = now;
-                Status = new(AutoShutdownState.Blocked, "Bekliyor: " + reasons[0], x.InputIdle, required, reasons);
+                Status = new(AutoShutdownState.Blocked, L.T("Bekliyor: ") + reasons[0], x.InputIdle, required, reasons);
                 if (x.InputIdle >= required && !_blockedReported)
                 {
                     _blockedReported = true;
@@ -164,19 +166,19 @@ public sealed class AutoShutdownEngine
             if (x.InputIdle < ActiveThreshold)
             {
                 Status = new(AutoShutdownState.Active,
-                    $"Kullanımda • boşta kalınca {Format.Duration(required)} sonra {PowerText.ActionName(s.Action).ToLower(Tr)}",
+                    L.F($"Kullanımda • boşta kalınca {Format.Duration(required)} sonra {L.InSentence(PowerText.ActionName(s.Action))}"),
                     idleFor, required, []);
                 return null;
             }
 
             Status = new(AutoShutdownState.Waiting,
-                $"Boşta: {Format.Duration(idleFor)} / {Format.Duration(required)}", idleFor, required, []);
+                L.F($"Boşta: {Format.Duration(idleFor)} / {Format.Duration(required)}"), idleFor, required, []);
             if (idleFor < required) return null;
 
             var info = new CountdownInfo(s.Action, now, now.AddSeconds(s.CountdownSeconds), s.TestMode,
                 BuildReason(x.InputIdle, cpu, disk, net, gpu, now));
             _countdown = info;
-            Status = Status with { State = AutoShutdownState.Countdown, Text = "Geri sayım başladı" };
+            Status = Status with { State = AutoShutdownState.Countdown, Text = L.T("Geri sayım başladı") };
             return new CountdownStarted(info);
         }
     }
@@ -231,7 +233,7 @@ public sealed class AutoShutdownEngine
             if (_countdown is not null) return null;
             var now = _clock.Now;
             _countdown = new CountdownInfo(_settings.Action, now, now.AddSeconds(_settings.CountdownSeconds), Simulated: true,
-                "Elle başlatılan deneme (Ayarlar → Otomatik kapatma → Akışı dene). Gerçek bir işlem uygulanmayacak.");
+                L.T("Elle başlatılan deneme (Ayarlar → Otomatik kapatma → Akışı dene). Gerçek bir işlem uygulanmayacak."));
             return _countdown;
         }
     }
@@ -273,14 +275,14 @@ public sealed class AutoShutdownEngine
     {
         var s = _settings;
         var window = s.ScheduleEnabled && InWindow(s, now)
-            ? $" (saat aralığı {s.WindowStart:HH\\:mm}–{s.WindowEnd:HH\\:mm} kuralı: {s.WindowIdleMinutes} dk)"
+            ? L.F($" (saat aralığı {s.WindowStart:HH\\:mm}–{s.WindowEnd:HH\\:mm} kuralı: {s.WindowIdleMinutes} dk)")
             : "";
-        return $"{Format.Duration(inputIdle)} boyunca fare/klavye kullanılmadı{window}. " +
+        return L.F($"{Format.Duration(inputIdle)} boyunca fare/klavye kullanılmadı{window}. " +
                $"Son 2 dakikada işlemci ort. %{cpu.ToString("0", Tr)}, disk {Format.Rate(disk)}, ağ {Format.Rate(net)}, " +
-               $"ekran kartı %{gpu.ToString("0", Tr)}. Ses/video, tam ekran uygulama ve uyku engelleyici bulunmadı.";
+               $"ekran kartı %{gpu.ToString("0", Tr)}. Ses/video, tam ekran uygulama ve uyku engelleyici bulunmadı.");
     }
 
     /// <summary>Türkçe ek uyumu sorununa girmemek için "bitiş: 14:30" biçimi.</summary>
     public static string Until(DateTime t, DateTime now) =>
-        t.Date == now.Date ? $"bitiş: {t:HH\\:mm}" : $"bitiş: {t.ToString("d MMMM HH\\:mm", Tr)}";
+        t.Date == now.Date ? L.F($"bitiş: {t:HH\\:mm}") : L.F($"bitiş: {t.ToString(L.T("d MMMM HH\\:mm"), Tr)}");
 }

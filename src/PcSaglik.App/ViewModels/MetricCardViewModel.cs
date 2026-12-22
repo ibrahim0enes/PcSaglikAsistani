@@ -13,6 +13,7 @@ public sealed partial class MetricCardViewModel(string title, SymbolRegular symb
 
     [ObservableProperty] public partial string Value { get; set; } = "…";
     [ObservableProperty] public partial string Detail { get; set; } = "";
-    [ObservableProperty] public partial StatusLevel Level { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasLevel))] public partial StatusLevel Level { get; set; }
+    public bool HasLevel => Level != StatusLevel.Unknown;
     [ObservableProperty] public partial double[] History { get; set; } = [];
 }

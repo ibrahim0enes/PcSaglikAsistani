@@ -58,6 +58,13 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     </Style>
 
+    <!-- Tek satır değer: dar karta sığmayan uzun çeviriler kesilmek yerine küçülür. -->
+    <Style x:Key="FitOneLine" TargetType="Viewbox">
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="StretchDirection" Value="DownOnly" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
     <!-- Durum rozeti: renkli nokta + metin -->
     <DataTemplate x:Key="StatusBadge">
         <StackPanel Orientation="Horizontal">

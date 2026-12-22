@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PcSaglik.Core.Ergonomics;
+using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.ViewModels;
 
@@ -22,21 +23,21 @@ public sealed partial class ReminderPopupViewModel : ObservableObject
         {
             ReminderKind.Break or ReminderKind.LongUse =>
             [
-                new("Molaya başla", ReminderOutcome.Done, true, "break"),
-                new("10 dk ertele", ReminderOutcome.Snoozed, false, ""),
-                new("Atla", ReminderOutcome.Skipped, false, ""),
+                new(L.T("Molaya başla"), ReminderOutcome.Done, true, "break"),
+                new(L.T("10 dk ertele"), ReminderOutcome.Snoozed, false, ""),
+                new(L.T("Atla"), ReminderOutcome.Skipped, false, ""),
             ],
             ReminderKind.Night =>
             [
-                new("Gece ışığını aç", ReminderOutcome.Done, true, "nightlight"),
-                new("Ertele", ReminderOutcome.Snoozed, false, ""),
-                new("Kapat", ReminderOutcome.Skipped, false, ""),
+                new(L.T("Gece ışığını aç"), ReminderOutcome.Done, true, "nightlight"),
+                new(L.T("Ertele"), ReminderOutcome.Snoozed, false, ""),
+                new(L.T("Kapat"), ReminderOutcome.Skipped, false, ""),
             ],
             _ =>
             [
-                new(request.Kind == ReminderKind.Water ? "İçtim" : "Yaptım", ReminderOutcome.Done, true, ""),
-                new("Ertele", ReminderOutcome.Snoozed, false, ""),
-                new("Atla", ReminderOutcome.Skipped, false, ""),
+                new(request.Kind == ReminderKind.Water ? L.T("İçtim") : L.T("Yaptım"), ReminderOutcome.Done, true, ""),
+                new(L.T("Ertele"), ReminderOutcome.Snoozed, false, ""),
+                new(L.T("Atla"), ReminderOutcome.Skipped, false, ""),
             ],
         };
     }
