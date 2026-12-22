@@ -1,3 +1,4 @@
+using PcSaglik.Core.Localization;
 using PcSaglik.Core.Jobs;
 using PcSaglik.Core.Settings;
 
@@ -223,7 +224,7 @@ public class JobEnergyAndSummaryTests
         Assert.Equal(1.02, s.SavedMoney!.Value, 2);
         Assert.Contains("02:13", s.Message);
         Assert.Contains("5 sa 0 dk uyudu", s.Message);
-        Assert.Contains("TL", s.Message);
+        Assert.Contains($"1,02 {L.Currency}", s.Message); // para birimi Windows bölgesinden gelir (Türkiye'de TL)
     }
 
     [Fact]
