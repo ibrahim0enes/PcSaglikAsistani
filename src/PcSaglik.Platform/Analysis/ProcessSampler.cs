@@ -27,6 +27,7 @@ public sealed class ProcessSampler : IDisposable
     private DateTime _previousAt;
     private IntPtr _buffer;
     private int _size = 1 << 20;
+    private readonly Lock _gate = new(); // ölçüm arka planda çalışırken Dispose tamponu serbest bırakmasın
 
     /// <param name="gpuByPid">İşlem başına GPU 3D kullanımı (PDH'den), yoksa null.</param>
     public ProcessSampler(Func<IReadOnlyDictionary<int, double>>? gpuByPid = null)
@@ -37,6 +38,11 @@ public sealed class ProcessSampler : IDisposable
 
     /// <summary>İşlemleri ada göre gruplanmış hâlde döndürür. Hata olursa null (ekran "veri yok" gösterir).</summary>
     public IReadOnlyList<ProcessUsage>? Sample()
+    {
+        lock (_gate) return SampleCore();
+    }
+
+    private IReadOnlyList<ProcessUsage>? SampleCore()
     {
         if (_buffer == IntPtr.Zero) return null;
         var now = DateTime.UtcNow;
@@ -112,7 +118,10 @@ public sealed class ProcessSampler : IDisposable
 
     public void Dispose()
     {
-        if (_buffer != IntPtr.Zero) Marshal.FreeHGlobal(_buffer);
-        _buffer = IntPtr.Zero;
+        lock (_gate)
+        {
+            if (_buffer != IntPtr.Zero) Marshal.FreeHGlobal(_buffer);
+            _buffer = IntPtr.Zero;
+        }
     }
 }

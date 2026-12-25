@@ -3,7 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:PcSaglik.App.Localization"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:c="clr-namespace:PcSaglik.App.Controls"
              xmlns:vm="clr-namespace:PcSaglik.App.ViewModels">
+    <UserControl.Resources>
+        <ItemsPanelTemplate x:Key="ProgressiveItems">
+            <c:ProgressiveStackPanel IsNested="True" />
+        </ItemsPanelTemplate>
+    </UserControl.Resources>
     <DockPanel>
         <!-- Kaydet çubuğu her zaman görünür -->
         <Border DockPanel.Dock="Bottom" Padding="28,12" BorderThickness="0,1,0,0"
@@ -17,7 +23,7 @@
             </DockPanel>
         </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="28,24,16,24" MaxWidth="900" HorizontalAlignment="Left">
+            <c:ProgressiveStackPanel Margin="28,24,16,24" MaxWidth="900" HorizontalAlignment="Left">
                 <TextBlock Text="{l:T 'Ayarlar'}" Style="{StaticResource PageTitle}" />
 
                 <TextBlock Text="{l:T 'Genel'}" Style="{StaticResource SectionTitle}" />
@@ -147,7 +153,7 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <StackPanel IsEnabled="{Binding ErgoEnabled}">
+                <c:ProgressiveStackPanel IsNested="True" IsEnabled="{Binding ErgoEnabled}">
                 <Border Style="{StaticResource SettingRow}">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -298,7 +304,7 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                </StackPanel>
+                </c:ProgressiveStackPanel>
 
                 <TextBlock Text="{l:T 'Otomatik kapatma'}" Style="{StaticResource SectionTitle}" />
                 <Border Style="{StaticResource SettingRow}">
@@ -330,7 +336,7 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <StackPanel IsEnabled="{Binding AsEnabled}">
+                <c:ProgressiveStackPanel IsNested="True" IsEnabled="{Binding AsEnabled}">
                 <Border Style="{StaticResource SettingRow}" BorderBrush="#F59E0B">
                     <DockPanel>
                         <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AsTestMode}" />
@@ -534,7 +540,7 @@
                 </Border>
                     </StackPanel>
                 </Expander>
-                </StackPanel>
+                </c:ProgressiveStackPanel>
 
                 <TextBlock Text="{l:T 'Son kapatma olayları'}" Style="{StaticResource Body}" FontWeight="SemiBold" Margin="0,8,0,6" />
                 <Border Style="{StaticResource CardBorder}" Visibility="{Binding AsHasNoEvents, Converter={StaticResource BoolToVis}}">
@@ -573,7 +579,7 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <StackPanel IsEnabled="{Binding UsTracking}">
+                <c:ProgressiveStackPanel IsNested="True" IsEnabled="{Binding UsTracking}">
                     <Border Style="{StaticResource SettingRow}">
                         <StackPanel>
                             <DockPanel>
@@ -649,12 +655,12 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
-                    <ItemsControl ItemsSource="{Binding UsageRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
-                </StackPanel>
+                    <ItemsControl ItemsSource="{Binding UsageRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" ItemsPanel="{StaticResource ProgressiveItems}" />
+                </c:ProgressiveStackPanel>
 
                 <TextBlock Text="{l:T 'Durum eşikleri (İyi / Dikkat / Kritik)'}" Style="{StaticResource SectionTitle}" />
                 <TextBlock Text="{l:T 'Renkler, Sağlık Skoru ve öneriler bu eşiklere göre hesaplanır.'}" Style="{StaticResource Caption}" Margin="0,-4,0,8" />
-                <ItemsControl ItemsSource="{Binding ThresholdRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
+                <ItemsControl ItemsSource="{Binding ThresholdRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" ItemsPanel="{StaticResource ProgressiveItems}" />
 
                 <TextBlock Text="{l:T 'İş bitince uyut'}" Style="{StaticResource SectionTitle}" />
                 <Border Style="{StaticResource SettingRow}">
@@ -666,13 +672,13 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-                <ItemsControl ItemsSource="{Binding JobRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
+                <ItemsControl ItemsSource="{Binding JobRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" ItemsPanel="{StaticResource ProgressiveItems}" />
 
                 <TextBlock Text="{l:T 'Bakım önerileri'}" Style="{StaticResource SectionTitle}" />
-                <ItemsControl ItemsSource="{Binding MaintenanceRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
+                <ItemsControl ItemsSource="{Binding MaintenanceRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" ItemsPanel="{StaticResource ProgressiveItems}" />
 
                 <TextBlock Text="{l:T 'İzleme'}" Style="{StaticResource SectionTitle}" />
-                <ItemsControl ItemsSource="{Binding MonitoringRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" />
+                <ItemsControl ItemsSource="{Binding MonitoringRows}" ItemTemplate="{StaticResource NumberSettingTemplate}" ItemsPanel="{StaticResource ProgressiveItems}" />
 
                 <TextBlock Text="{l:T 'Gizlilik'}" Style="{StaticResource SectionTitle}" />
                 <Border Style="{StaticResource SettingRow}">
@@ -708,7 +714,7 @@
                         </StackPanel>
                     </DockPanel>
                 </Border>
-            </StackPanel>
+            </c:ProgressiveStackPanel>
         </ScrollViewer>
     </DockPanel>
 </UserControl>

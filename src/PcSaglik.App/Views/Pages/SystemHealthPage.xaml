@@ -25,7 +25,7 @@
         </DataTemplate>
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="28,24,16,24">
+        <c:ProgressiveStackPanel Margin="28,24,16,24">
             <TextBlock Text="{l:T 'Sistem Sağlığı'}" Style="{StaticResource PageTitle}" />
             <TextBlock Text="{Binding SensorMode}" Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,18" />
 
@@ -127,8 +127,8 @@
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Processes}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:ProcessRow}">
-                                <Grid Margin="0,5">
+                            <DataTemplate>
+                                <Grid Margin="0,5" DataContext="{Binding Value}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="80" />
@@ -262,6 +262,6 @@
             </Border>
 
             <ui:Button Content="{l:T 'Bakım önerilerine git'}" Icon="{ui:SymbolIcon Wrench24}" Command="{Binding OpenMaintenanceCommand}" Margin="0,8,0,0" />
-        </StackPanel>
+        </c:ProgressiveStackPanel>
     </ScrollViewer>
 </UserControl>

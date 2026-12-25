@@ -8,6 +8,9 @@ namespace PcSaglik.App.ViewModels;
 public abstract class PageViewModel : ObservableObject, IDisposable
 {
     public virtual void Dispose() { }
+
+    /// <summary>İçerik aynıysa eski listeyi korur; böylece ekrandaki satırlar boş yere baştan kurulmaz.</summary>
+    protected static IReadOnlyList<T> Keep<T>(IReadOnlyList<T> old, IReadOnlyList<T> next) => old.SequenceEqual(next) ? old : next;
 }
 
 /// <summary>İzleme servisinden canlı veri alan sayfa. Güncellemeler arayüz iş parçacığına taşınır.</summary>

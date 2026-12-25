@@ -145,8 +145,8 @@ public partial class App : Application
         SingleInstance.ListenForShowRequests(() => Dispatcher.BeginInvoke(() => ShowMainWindow()));
 
         // 4) Servisler
-        // Yazılım çizimi: Bu sade arayüz için GPU gerekmez. Donanım çizimi, hibrit dizüstülerde hem Intel hem NVIDIA
-        // Direct3D sürücülerini (gölgelendirici derleyicileriyle) yükler ve ~150 MB ek bellek tüketir.
+        // Tepside beklerken yazılım çizimi: donanım çizimi, hibrit dizüstülerde hem Intel hem NVIDIA Direct3D sürücülerini
+        // yükler ve ~150 MB ek bellek tüketir. Ana pencere açılınca akıcılık için donanım çizimine geçilir (ShowMainWindow).
         System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         services.GetRequiredService<ThemeService>().Apply(settings.Current.General.Theme);
         settings.Changed += s => Dispatcher.BeginInvoke(() => OnSettingsChanged(s));
@@ -279,6 +279,7 @@ public partial class App : Application
         if (_services is null) return;
         if (_mainWindow is null)
         {
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.Default;
             var vm = new MainViewModel(CreateNavItems());
             _mainWindow = new MainWindow(vm);
             PlacementMemory.Attach(_mainWindow, LoadPlacement, SavePlacement);
@@ -287,9 +288,11 @@ public partial class App : Application
                 vm.Dispose();
                 _mainWindow = null;
                 _services?.GetService<MonitoringService>()?.SetUiVisible(false);
+                System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
                 // Pencere kapandığında arayüz belleğini geri ver: arka planda düşük bellek hedefi.
                 GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
                 GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                TrimMemoryWhenHidden();
             };
             _services.GetRequiredService<MonitoringService>().SetUiVisible(true);
             _mainWindow.Show();
@@ -301,6 +304,21 @@ public partial class App : Application
         _mainWindow.Focus();
         if (page is not null && _mainWindow.DataContext is MainViewModel main) main.Navigate(page);
     }
+
+    /// <summary>
+    /// Ekran kartı sürücüleri bir kez yüklendikten sonra uygulama kapanana dek bellekte kalır. Pencere kapandıktan kısa süre sonra
+    /// (çizim kaynakları bırakılınca) kullanılmayan bu sayfalar fiziksel bellekten çıkarılır; diğer uygulamalara yer açılır.
+    /// </summary>
+    private async void TrimMemoryWhenHidden()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        if (_mainWindow is not null) return; // bu arada yeniden açıldı
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        SetProcessWorkingSetSize(self.Handle, -1, -1);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
 
     private const string PlacementKey = "main_window_placement";
 

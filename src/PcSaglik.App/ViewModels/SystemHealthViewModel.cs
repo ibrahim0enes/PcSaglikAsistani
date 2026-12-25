@@ -45,10 +45,11 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
     private readonly ProcessSampler _sampler;
     private readonly System.Windows.Threading.Dispatcher _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
     private IReadOnlyList<ProcessUsage>? _processes;
+    private bool _sampling, _sampled;
     private readonly HistoryRepository? _history;
     private DateTime _trendsLoaded = DateTime.MinValue;
     private int _trendVersion;
-    private bool _disposedTrends;
+    private bool _isDisposed;
 
     public static IReadOnlyList<string> SortOptions => [L.T("İşlemci"), L.T("Bellek"), L.T("Okuma/yazma"), L.T("Ekran kartı")];
 
@@ -75,7 +76,6 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
             new(MetricExplainer.Uptime, L.T("Çalışma süresi")),
         ];
         _analysis.Changed += OnAnalysisChanged;
-        _processes = _sampler.Sample(); // ilk örnek (oranlar bir sonraki turda)
         RefreshFacts();
         Refresh();
         if (_trendsLoaded == DateTime.MinValue) LoadTrends();
@@ -89,7 +89,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
     [ObservableProperty] public partial IReadOnlyList<ScoreItem> ScoreItems { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<DriveRow> Drives { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<FanReading> Fans { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<ProcessRow> Processes { get; set; } = [];
+    public SlotList<ProcessRow> Processes { get; } = [];
     [ObservableProperty] public partial string ProcessNote { get; set; } = L.T("Ölçülüyor…");
     [ObservableProperty] public partial string SelectedSort { get; set; } = L.T("İşlemci");
     [ObservableProperty] public partial IReadOnlyList<InfoRow> Hardware { get; set; } = [];
@@ -137,7 +137,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
         var t = _settings.Current.Thresholds;
         Task.Run(() => TrendBuilder.Fill(history.GetTrend(from, bucket), from, bucket, count)).ContinueWith(task =>
         {
-            if (_disposedTrends || version != _trendVersion || task.Exception is not null) return;
+            if (_isDisposed || version != _trendVersion || task.Exception is not null) return;
             var pts = task.Result;
             static double V(double? x) => x ?? double.NaN;
             var tr = L.Culture;
@@ -178,14 +178,46 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
         var t = _settings.Current.Thresholds;
         var m = s.Metrics;
 
-        try { _processes = _sampler.Sample() ?? _processes; } catch { /* işlem listesi isteğe bağlı */ }
+        StartSampling();
         if (DateTime.Now - _trendsLoaded > TimeSpan.FromMinutes(5)) LoadTrends();
-        UpdateProcessRows();
 
         Score = score.Value;
         ScoreLevel = score.Level;
-        ScoreItems = score.Items;
+        ScoreItems = Keep(ScoreItems, score.Items);
+        UpdateMetricRows(s);
 
+        Drives = Keep(Drives, m.Drives.Select(d => new DriveRow(
+            L.LtrName(string.IsNullOrWhiteSpace(d.Label) ? d.Name : $"{d.Name} ({d.Label})"),
+            L.F($"{Format.Bytes(d.FreeBytes)} boş / {Format.Bytes(d.TotalBytes)}"),
+            d.UsedPercent,
+            StatusEvaluator.Evaluate(d.UsedPercent, t.DiskFullWarningPercent, t.DiskFullCriticalPercent))).ToList());
+
+        Fans = Keep(Fans, s.Sensors.Fans);
+    }
+
+    /// <summary>
+    /// İşlemleri arka planda ölçer: yüzlerce işlemi okumak arayüzü bekletmesin.
+    /// Bir ölçüm sürerken yenisi başlatılmaz.
+    /// </summary>
+    private async void StartSampling()
+    {
+        if (_sampling) return;
+        _sampling = true;
+        IReadOnlyList<ProcessUsage>? result = null;
+        try { result = await Task.Run(_sampler.Sample); }
+        catch { /* işlem listesi isteğe bağlı */ }
+        _sampling = false;
+        if (_isDisposed) return;
+        _processes = result ?? _processes;
+        _sampled = true;
+        UpdateProcessRows();
+        if (Monitor.Latest is { } s) UpdateMetricRows(s);
+    }
+
+    private void UpdateMetricRows(SystemSnapshot s)
+    {
+        var t = _settings.Current.Thresholds;
+        var m = s.Metrics;
         var why = MetricExplainer.ExplainAll(s, t, _processes, _analysis.Facts.History);
         Set(MetricExplainer.Cpu, Format.Percent(m.CpuPercent), StatusEvaluator.Evaluate(m.CpuPercent, t.CpuLoadWarningPercent, t.CpuLoadCriticalPercent),
             TopName(p => p.CpuPercent, 1) is { } c ? L.F($"En çok: {c}") : "", why);
@@ -203,14 +235,6 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
             $"↑ {Format.Rate(m.NetSendBytesPerSec)}", why);
         Set(MetricExplainer.Uptime, Format.Duration(m.Uptime), m.Uptime.TotalDays >= t.UptimeWarningDays ? StatusLevel.Warning : StatusLevel.Good,
             L.T("Son yeniden başlatmadan bu yana"), why);
-
-        Drives = m.Drives.Select(d => new DriveRow(
-            L.LtrName(string.IsNullOrWhiteSpace(d.Label) ? d.Name : $"{d.Name} ({d.Label})"),
-            L.F($"{Format.Bytes(d.FreeBytes)} boş / {Format.Bytes(d.TotalBytes)}"),
-            d.UsedPercent,
-            StatusEvaluator.Evaluate(d.UsedPercent, t.DiskFullWarningPercent, t.DiskFullCriticalPercent))).ToList();
-
-        Fans = s.Sensors.Fans;
     }
 
     private void Set(string key, string value, StatusLevel level, string note, IReadOnlyDictionary<string, string> why)
@@ -227,10 +251,11 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
 
     private void UpdateProcessRows()
     {
+        if (!_sampled) return; // ilk ölçüm sürüyor
         if (_processes is null)
         {
             ProcessNote = L.T("İşlem listesi okunamadı (veri yok).");
-            Processes = [];
+            Processes.Clear();
             return;
         }
         Func<ProcessUsage, double> key = SortOptions.ToList().IndexOf(SelectedSort) switch
@@ -240,7 +265,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
             3 => p => p.GpuPercent,
             _ => p => p.CpuPercent,
         };
-        Processes = _processes
+        Processes.Update(_processes
             .OrderByDescending(key).ThenByDescending(p => p.MemoryBytes)
             .Take(10)
             .Select(p =>
@@ -249,7 +274,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
                 return new ProcessRow(L.LtrName(p.Count > 1 ? $"{p.Name} ×{p.Count}" : p.Name), d.What, d.Tip, d.IsSystem,
                     L.F($"%{p.CpuPercent:0.#}"), Format.Bytes(p.MemoryBytes), Format.Rate(p.IoBytesPerSec), p.GpuPercent > 0 ? L.F($"%{p.GpuPercent:0}") : "—");
             })
-            .ToList();
+            .ToList());
         ProcessNote = L.F($"{_processes.Sum(p => p.Count)} işlem, aynı adlılar birleştirildi. CPU tüm çekirdeklerin yüzdesidir (Görev Yöneticisi ile aynı). " +
                       $"Windows işlemlerini (\"Windows\" etiketli) kapatmayın.");
     }
@@ -321,7 +346,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
                 age >= ms.GpuDriverSuggestDays ? StatusLevel.Warning : age is null ? StatusLevel.Unknown : StatusLevel.Good,
                 L.F($"Sürüm {d.Version}") + (age is { } a ? L.F($" • {a} gün önce") : "")));
         }
-        Hardware = hw;
+        Hardware = Keep(Hardware, hw);
 
         var h = f.History;
         if (h is null || h.MinutesWithData7d == 0)
@@ -353,8 +378,8 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
     public override void Dispose()
     {
         _analysis.Changed -= OnAnalysisChanged;
-        _disposedTrends = true;
+        _isDisposed = true;
         base.Dispose();
-        _sampler.Dispose();
+        Task.Run(_sampler.Dispose); // süren ölçümün bitmesini arayüzü bekletmeden bekler
     }
 }

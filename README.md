@@ -342,12 +342,15 @@ Test makinesi: 32 iş parçacıklı CPU, RTX 4080 Laptop + Intel iGPU.
 | Tepside + otomatik kapatma engel denetimleri sürekli | 73 MB | — | tek çekirdeğin %0,52'si |
 | Tepside, sistem taramasından sonra (Aşama 3) | 60–62 MB | — | tek çekirdeğin %0,4'ü; taramanın kendisi ~4 sn CPU |
 | Yalnızca tepside, kullanım takibi açık (Aşama 4) | **60 MB** | — | tek çekirdeğin %0,68'i (toplamın %0,02'si) |
-| Pencere açık | 98–100 MB | 205 MB | tek çekirdeğin ~%2–4'ü |
+| Pencere açık (1.1.0, ekran kartı çizimi) | 240–325 MB | 362 MB | — |
+| Pencere kapatıldıktan sonra (1.1.0) | 127 MB | 25 MB | — |
 
 \* Çalışma kümesi, diğer işlemlerle paylaşılan Windows/.NET DLL'lerini de sayar. Görev Yöneticisi'nin "Bellek" sütunu özel belleğe yakındır.
 
-Bu değerlere ulaşmak için arayüz **yazılım çizimi** kullanır. Donanım çizimi hibrit GPU'lu dizüstülerde hem Intel hem NVIDIA
-Direct3D sürücülerini yükleyip ~150 MB ek bellek tüketiyordu. Ölçüm aralığı pencere kapalıyken 5 sn'ye çıkar, sensörler 10 sn'de bir okunur.
+Tepside beklerken arayüz **yazılım çizimi** kullanır; ana pencere açılınca ekran kartına geçer. Ekran kartı çizimi hibrit GPU'lu
+dizüstülerde hem Intel hem NVIDIA Direct3D sürücülerini yükleyip ~150 MB ek bellek tüketir, ama kaydırmada kare süresini
+~28–38 ms'den ~8–14 ms'ye indirir. Pencere kapanınca yazılım çizimine dönülür ve kullanılmayan bellek bırakılır.
+Uzun sayfalar (`ProgressiveStackPanel`) küçük dilimler hâlinde kurulur, işlem listesi arka planda ölçülür. Ölçüm aralığı pencere kapalıyken 5 sn'ye çıkar, sensörler 10 sn'de bir okunur.
 Otomatik kapatma engelleri (ses, uyku istekleri, işlem listesi) yalnızca özellik açıkken ve kullanıcı en az 1 dk boştayken
 denetlenir; işlem listesi en fazla 20 sn'de bir okunur. Sistem taraması on binlerce dosya ve WMI/COM nesnesi işler; bittikten
 sonra çöp toplayıcı bir kez "agresif" modda çalıştırılarak bellek işletim sistemine geri verilir (önce 101 MB, sonra 60 MB).

@@ -60,14 +60,14 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
             {
                 var d = _history.CountReminderOutcomesSince(DateTime.Today);
                 int C(ReminderOutcome o) => d.TryGetValue(o, out var n) ? n : 0;
-                Stats =
+                Stats = Keep(Stats,
                 [
                     new(L.T("Gösterilen"), C(ReminderOutcome.Shown)),
                     new(L.T("Uygulanan"), C(ReminderOutcome.Done)),
                     new(L.T("Ertelenen"), C(ReminderOutcome.Snoozed)),
                     new(L.T("Atlanan"), C(ReminderOutcome.Skipped) + C(ReminderOutcome.Ignored)),
                     new(L.T("Tam ekran/toplantı nedeniyle bekletilen"), C(ReminderOutcome.Deferred)),
-                ];
+                ]);
             }
             catch { /* istatistik okunamazsa eski değer kalsın */ }
         }
@@ -89,7 +89,7 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
         string When(ReminderKind k) => !e.Enabled ? L.T("Kapalı") : muted is not null ? L.T("Susturuldu") : _engine.TimeUntil(k) is { } t
             ? onBreak ? L.T("Moladan sonra") : L.F($"{Math.Max(1, (int)Math.Ceiling(t.TotalMinutes))} dk sonra")
             : L.T("Kapalı");
-        Upcoming =
+        Upcoming = Keep(Upcoming,
         [
             new(L.T("Göz molası (20-20-20)"), When(ReminderKind.Eye), e.EyeEnabled),
             new(L.T("Duruş kontrolü"), When(ReminderKind.Posture), e.PostureEnabled),
@@ -97,7 +97,7 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
             new(L.T("Su içme"), When(ReminderKind.Water), e.WaterEnabled),
             new(L.T("Uzun kullanım uyarıları"), e.LongUseEnabled ? string.Join(" / ", e.LongUseTiersHours.Select(h => L.F($"{h:0.#} sa"))) : L.T("Kapalı"), e.LongUseEnabled),
             new(L.T("Gece uyarısı"), e.NightEnabled ? $"{e.NightStart:HH\\:mm} – {e.NightEnd:HH\\:mm}" : L.T("Kapalı"), e.NightEnabled),
-        ];
+        ]);
     }
 
     [RelayCommand] private void StartBreak() => _reminders.StartBreak();

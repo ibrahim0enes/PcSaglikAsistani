@@ -91,7 +91,7 @@ public sealed partial class OverviewViewModel : LivePageViewModel
         ScoreSummary = problems.Count == 0
             ? L.T("Ölçülen tüm değerler normal aralıkta.")
             : L.F($"{problems.Count} konu puanı düşürüyor. Ayrıntılar Sistem Sağlığı ekranında.");
-        Recommendations = BuildTopRecommendations(problems);
+        Recommendations = Keep(Recommendations, BuildTopRecommendations(problems));
         HasNoRecommendations = Recommendations.Count == 0;
 
         var m = s.Metrics;
