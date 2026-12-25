@@ -21,6 +21,7 @@ public partial class BreakWindow : Window
     public BreakWindow(TimeSpan duration)
     {
         InitializeComponent();
+        ScreenFit.KeepInside(this);
         _duration = duration;
         _end = DateTime.Now + duration;
         Disclaimer.Text = ReminderContent.MedicalDisclaimer;

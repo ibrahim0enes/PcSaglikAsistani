@@ -12,54 +12,63 @@
         <Border.Effect>
             <DropShadowEffect BlurRadius="28" ShadowDepth="2" Opacity="0.45" />
         </Border.Effect>
-        <StackPanel>
-            <DockPanel>
-                <Border x:Name="TestBadge" DockPanel.Dock="Right" CornerRadius="4" Padding="10,4" VerticalAlignment="Center"
-                        Background="#33F59E0B" BorderBrush="#F59E0B" BorderThickness="1" Visibility="Collapsed">
-                    <TextBlock Text="{l:T 'TEST MODU'}" FontWeight="SemiBold" FontSize="12" Foreground="#F59E0B" />
-                </Border>
-                <ui:SymbolIcon Symbol="Power24" FontSize="28" Margin="0,0,12,0"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                <TextBlock x:Name="Header" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            </DockPanel>
-
-            <TextBlock x:Name="Countdown" Text="60" FontSize="72" FontWeight="Light" HorizontalAlignment="Center" Margin="0,14,0,0"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock x:Name="CountdownUnit" Text="{l:T 'saniye'}" HorizontalAlignment="Center" Margin="0,-6,0,10"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            <ProgressBar x:Name="Progress" Height="5" Minimum="0" Maximum="1" Margin="0,0,0,18" />
-
-            <TextBlock Text="{l:T 'Neden?'}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="Reason" TextWrapping="Wrap" Margin="0,4,0,0"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-
-            <Border x:Name="DocsPanel" Margin="0,14,0,0" Padding="14,10" CornerRadius="6" Visibility="Collapsed"
-                    Background="#1FF59E0B" BorderBrush="#F59E0B" BorderThickness="1">
-                <StackPanel>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <!-- Küçük ekranda metin kayar, düğmeler hep görünür kalır. -->
+            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Style="{StaticResource ScrollBody}">
                     <DockPanel>
-                        <ui:SymbolIcon Symbol="DocumentError24" FontSize="18" Margin="0,0,8,0" Foreground="#F59E0B" />
-                        <TextBlock Text="{l:T 'Açık belgeler olabilir'}" FontWeight="SemiBold" VerticalAlignment="Center"
+                        <Border x:Name="TestBadge" DockPanel.Dock="Right" Margin="12,0,0,0" CornerRadius="4" Padding="10,4" VerticalAlignment="Center"
+                                Background="#33F59E0B" BorderBrush="#F59E0B" BorderThickness="1" Visibility="Collapsed">
+                            <TextBlock Text="{l:T 'TEST MODU'}" FontWeight="SemiBold" FontSize="12" Foreground="#F59E0B" />
+                        </Border>
+                        <ui:SymbolIcon Symbol="Power24" FontSize="28" Margin="0,0,12,0"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        <TextBlock x:Name="Header" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     </DockPanel>
-                    <TextBlock x:Name="DocsList" TextWrapping="Wrap" Margin="0,6,0,0"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <TextBlock x:Name="DocsAdvice" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-            </Border>
 
-            <TextBlock x:Name="TestNote" TextWrapping="Wrap" Margin="0,12,0,0" FontSize="12" Visibility="Collapsed"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                       Text="{l:T 'Test modu: süre dolduğunda hiçbir şey kapanmayacak; yalnızca ne olacağı günlüğe yazılacak.'}" />
+                    <TextBlock x:Name="Countdown" Text="60" FontSize="72" FontWeight="Light" HorizontalAlignment="Center" Margin="0,14,0,0"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="CountdownUnit" Text="{l:T 'saniye'}" HorizontalAlignment="Center" Margin="0,-6,0,10"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ProgressBar x:Name="Progress" Height="5" Minimum="0" Maximum="1" Margin="0,0,0,18" />
+
+                    <TextBlock Text="{l:T 'Neden?'}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="Reason" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+
+                    <Border x:Name="DocsPanel" Margin="0,14,0,0" Padding="14,10" CornerRadius="6" Visibility="Collapsed"
+                            Background="#1FF59E0B" BorderBrush="#F59E0B" BorderThickness="1">
+                        <StackPanel>
+                            <DockPanel>
+                                <ui:SymbolIcon Symbol="DocumentError24" FontSize="18" Margin="0,0,8,0" Foreground="#F59E0B" />
+                                <TextBlock Text="{l:T 'Açık belgeler olabilir'}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </DockPanel>
+                            <TextBlock x:Name="DocsList" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock x:Name="DocsAdvice" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock x:Name="TestNote" TextWrapping="Wrap" Margin="0,12,0,0" FontSize="12" Visibility="Collapsed"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Text="{l:T 'Test modu: süre dolduğunda hiçbir şey kapanmayacak; yalnızca ne olacağı günlüğe yazılacak.'}" />
+                </StackPanel>
+            </ScrollViewer>
 
             <!-- Varsayılan (Enter) düğmesi BİLEREK yok: yanlışlıkla işlem uygulanmasın. Esc = İptal. -->
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
-                <ui:Button x:Name="CancelButton" Content="{l:T 'İptal'}" IsCancel="True" MinWidth="110" Margin="0,0,8,0" Click="OnCancel"
+            <WrapPanel Grid.Row="1" HorizontalAlignment="Right" Margin="0,14,0,0">
+                <ui:Button x:Name="CancelButton" Content="{l:T 'İptal'}" IsCancel="True" MinWidth="110" Margin="0,8,8,0" Click="OnCancel"
                            Appearance="Primary" Icon="{ui:SymbolIcon Dismiss24}" />
-                <ui:Button x:Name="SnoozeButton" MinWidth="130" Margin="0,0,8,0" Click="OnSnooze" Icon="{ui:SymbolIcon Clock24}" />
-                <ui:Button x:Name="NowButton" Content="{l:T 'Şimdi uygula'}" MinWidth="120" Click="OnNow" Icon="{ui:SymbolIcon Power24}" />
-            </StackPanel>
-        </StackPanel>
+                <ui:Button x:Name="SnoozeButton" MinWidth="130" Margin="0,8,8,0" Click="OnSnooze" Icon="{ui:SymbolIcon Clock24}" />
+                <ui:Button x:Name="NowButton" Content="{l:T 'Şimdi uygula'}" MinWidth="120" Margin="0,8,0,0" Click="OnNow" Icon="{ui:SymbolIcon Power24}" />
+            </WrapPanel>
+        </Grid>
     </Border>
 </Window>

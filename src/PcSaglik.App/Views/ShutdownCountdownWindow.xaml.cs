@@ -27,6 +27,7 @@ public partial class ShutdownCountdownWindow : Window
     public ShutdownCountdownWindow(CountdownInfo info, IReadOnlyList<OpenDocumentApp> docs, int snoozeMinutes, bool activate = true)
     {
         InitializeComponent();
+        ScreenFit.KeepInside(this);
         ShowActivated = activate; // kullanıcı yazı yazıyor olabilir: false ise odak çalınmaz, pencere yine en üstte görünür
         _info = info;
         Header.Text = PowerText.WillHappen(info.Action);

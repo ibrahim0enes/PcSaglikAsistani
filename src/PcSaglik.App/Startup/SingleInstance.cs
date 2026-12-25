@@ -1,9 +1,11 @@
+using PcSaglik.Platform.SystemIntegration;
+
 namespace PcSaglik.App.Startup;
 
 /// <summary>
 /// Tek örnek garantisi. İkinci örnek açılırsa mevcut örneğe "pencereni göster" sinyali gönderip kapanır.
-/// Not: Mevcut örnek yönetici olarak çalışıyorsa, normal izinli işlem Windows güvenliği nedeniyle sinyal gönderemeyebilir;
-/// bu durumda kullanıcıya tepsi simgesini kullanması söylenir.
+/// Mevcut örnek yönetici olarak çalışsa bile bu sinyali alır (<see cref="UserSignal"/>); kapatma sinyali ise Windows'un
+/// varsayılan korumasında kalır. Sinyal gönderilemezse kullanıcıya tepsi simgesini kullanması söylenir.
 /// </summary>
 public static class SingleInstance
 {
@@ -40,12 +42,25 @@ public static class SingleInstance
         return acquired;
     }
 
+    /// <summary>Çalışan örnek henüz açılıyor olabilir: sinyali <paramref name="wait"/> süresince yeniden dener.</summary>
+    public static bool SignalExisting(TimeSpan wait)
+    {
+        var until = Environment.TickCount64 + (long)wait.TotalMilliseconds;
+        while (!SignalExisting())
+        {
+            if (Environment.TickCount64 >= until) return false;
+            Thread.Sleep(200);
+        }
+        return true;
+    }
+
     /// <summary>Çalışan örneğe pencereyi göstermesini söyler. Başarısızsa false.</summary>
     public static bool SignalExisting()
     {
         try
         {
             using var ev = EventWaitHandle.OpenExisting(ShowEventName);
+            UserSignal.AllowForeground();
             return ev.Set();
         }
         catch
@@ -91,7 +106,8 @@ public static class SingleInstance
 
     public static void ListenForShowRequests(Action onShow)
     {
-        _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        try { _showEvent = UserSignal.Create(ShowEventName); }
+        catch (System.ComponentModel.Win32Exception) { _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName); }
         _registration = ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) => onShow(), null, Timeout.Infinite, false);
     }
 

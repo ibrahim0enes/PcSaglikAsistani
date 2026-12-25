@@ -53,12 +53,23 @@ jobs:
           } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
           Get-Content dist/SHA256SUMS.txt
 
+      # İsteğe bağlı: docs/surum-notlari/<sürüm>.md varsa sürüm sayfasının başına eklenir.
+      - name: Sürüm notlarını oku
+        id: notes
+        shell: pwsh
+        run: |
+          $f = 'docs/surum-notlari/${{ steps.ver.outputs.version }}.md'
+          $text = if (Test-Path $f) { Get-Content $f -Raw -Encoding utf8 } else { '' }
+          "text<<NOTLAR_SONU`n$text`nNOTLAR_SONU" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: GitHub sürümünü oluştur
         uses: softprops/action-gh-release@v2
         with:
           name: PC Sağlık Asistanı ${{ steps.ver.outputs.version }}
           generate_release_notes: true
           body: |
+            ${{ steps.notes.outputs.text }}
+
             ## İndir
             - **PcSaglikAsistani-Kurulum-${{ steps.ver.outputs.version }}.exe**: önerilen. Yönetici izni istemez, Başlat menüsüne ekler, Windows Ayarlar'dan kaldırılır.
             - **PcSaglikAsistani-Tasinabilir-${{ steps.ver.outputs.version }}.exe**: kurulumsuz tek dosya.

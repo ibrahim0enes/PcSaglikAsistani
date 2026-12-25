@@ -118,7 +118,8 @@ https://sourceforge.net → **Create a project → Import from GitHub** (GitHub 
 
 ## Yeni sürüm yayınlama
 
-1. `Directory.Build.props` → `<Version>` değerini artırın, commit'leyin.
+1. `Directory.Build.props` → `<Version>` değerini artırın, `docs/surum-notlari/X.Y.Z.md` dosyasını yazın (sürüm sayfasında
+   görünür), commit'leyin.
 2. `git tag vX.Y.Z` ve `git push origin main vX.Y.Z`: GitHub sürümü kendiliğinden oluşur.
 3. winget: `wingetcreate update … --submit`.
 4. Store: aynı kimlik değerleriyle `build-msix.ps1`, Partner Center'da **Güncelleme** gönderimi.
@@ -179,6 +180,13 @@ Almanca ve Japonca.
 ### Arama terimleri (Store, en fazla 7)
 mola hatırlatıcı · ekran süresi · sistem izleme · ergonomi · otomatik kapatma · kullanım raporu · pc sağlık
 
+### Sürüm notları (1.0.1)
+- Mola, duruş, gece ve uzun kullanım hatırlatmaları artık ekrandan taşmıyor; düğmeler her zaman görünür. X düğmesi ve Esc
+  ile kapatılabilir.
+- Gelişmiş sensörler açıkken, uygulama tepsideyken kısayola basınca pencere açılıyor.
+- Pencereler küçük veya yüksek ölçekli ekranlara sığıyor.
+- Kurulum, çalışan programı fark ediyor ve kapanmadan dosyalara dokunmuyor.
+
 ### Sürüm notları (1.0.0)
 İlk sürüm: sistem sağlığı izleme ve grafikler, mola hatırlatmaları, kullanım raporları, güvenli otomatik kapatma,
 "İş bitince uyut", bakım önerileri ve 11 dil.
@@ -224,6 +232,10 @@ explanations and Health Score · Eye, posture, movement and water breaks · Per-
 Cancelable auto sleep/shutdown · Maintenance tips · 11 languages, light and dark theme · All data stays local
 
 **Search terms:** break reminder · screen time · system monitor · ergonomics · auto shutdown · sleep when done · pc health
+
+**Release notes (1.0.1):** Reminders no longer run off the screen; their buttons always stay visible, and you can close them with X or
+Esc. The shortcut now opens the window when the app is already in the tray with advanced sensors on. Windows fit small and high-DPI
+screens.
 
 **Release notes (1.0.0):** First release: system health and charts, break reminders, usage reports, safe auto shutdown, Sleep when done,
 maintenance tips and 11 languages.

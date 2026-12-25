@@ -5,7 +5,7 @@
 #define AppName "PC Sağlık Asistanı"
 #define AppExe "PcSaglikAsistani.exe"
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\publish\app"
@@ -50,6 +50,15 @@ Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [CustomMessages]
+english.StillRunning=%1 is still running. Right-click its icon in the system tray, choose Exit, then try again.
+turkish.StillRunning=%1 hâlâ çalışıyor. Sistem tepsisindeki simgesine sağ tıklayıp Çıkış'ı seçin, sonra yeniden deneyin.
+spanish.StillRunning=%1 todavía se está ejecutando. Haz clic derecho en su icono de la bandeja del sistema, elige Salir y vuelve a intentarlo.
+arabic.StillRunning=لا يزال %1 قيد التشغيل. انقر بزر الفأرة الأيمن على أيقونته في علبة النظام واختر الخروج، ثم حاول مرة أخرى.
+french.StillRunning=%1 est encore en cours d'exécution. Faites un clic droit sur son icône dans la zone de notification, choisissez Quitter, puis réessayez.
+brazilianportuguese.StillRunning=%1 ainda está em execução. Clique com o botão direito no ícone na bandeja do sistema, escolha Sair e tente novamente.
+russian.StillRunning=%1 всё ещё работает. Щёлкните правой кнопкой мыши по значку в области уведомлений, выберите «Выход» и повторите попытку.
+german.StillRunning=%1 wird noch ausgeführt. Klicken Sie mit der rechten Maustaste auf das Symbol im Infobereich, wählen Sie Beenden und versuchen Sie es erneut.
+japanese.StillRunning=%1 はまだ実行中です。システムトレイのアイコンを右クリックして終了を選び、もう一度お試しください。
 english.DeleteData=Also delete your settings, measurement history and usage reports?
 english.KeepData=If you choose No, the app continues where you left off when you install it again.
 turkish.DeleteData=Ayarlarınız, ölçüm geçmişiniz ve kullanım raporlarınız da silinsin mi?
@@ -87,7 +96,29 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#AppExe}"; Parameters: "--uninstall"; Flags: waituntilterminated runhidden; RunOnceId: "PcSaglikCleanup"
 
 [Code]
-// Güncelleme/yeniden kurulum: çalışan sürüme kapanmasını söyle (veriler yazılır, temiz çıkış).
+// Çalışan bir programın dosyası yazmak için açılamaz. Sürümden ve yönetici modundan bağımsız, güvenilir denetim.
+function StillRunning(Exe: String): Boolean;
+var
+  F: TFileStream;
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to 10 do
+  begin
+    Result := False;
+    try
+      F := TFileStream.Create(Exe, fmOpenReadWrite or fmShareExclusive);
+      F.Free;
+    except
+      Result := True;
+    end;
+    if not Result then Exit;
+    Sleep(300);
+  end;
+end;
+
+// Güncelleme/yeniden kurulum: çalışan sürüme kapanmasını söyle (veriler yazılır, temiz çıkış). Gelişmiş sensörler açıksa
+// uygulama yönetici modundadır; onu kapatmak için Windows onay ister. Yine de kapanmadıysa hiçbir dosyaya dokunulmaz.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
@@ -95,8 +126,12 @@ var
 begin
   Result := '';
   Exe := ExpandConstant('{app}\{#AppExe}');
-  if FileExists(Exe) then
-    Exec(Exe, '--exit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if not FileExists(Exe) then Exit;
+  Exec(Exe, '--exit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if StillRunning(Exe) and (not WizardSilent) then
+    ShellExec('runas', Exe, '--exit', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if StillRunning(Exe) then
+    Result := FmtMessage(CustomMessage('StillRunning'), ['{#AppName}']);
 end;
 
 // Kaldırma sonunda kullanıcı verilerini (ayarlar, geçmiş, raporlar, günlükler) silmeyi SOR; varsayılan "Hayır".

@@ -11,6 +11,7 @@ public partial class MainWindow : FluentWindow
     public MainWindow(MainViewModel vm)
     {
         InitializeComponent();
+        ScreenFit.ShrinkToFit(this);
         DataContext = vm;
         vm.PropertyChanged += OnVmPropertyChanged;
         Closed += (_, _) => vm.PropertyChanged -= OnVmPropertyChanged;

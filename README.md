@@ -6,7 +6,7 @@ Bilgisayarı verimli ve sağlıklı kullanmaya yardım eden, sistem tepsisinde h
 Arayüz 11 dildedir: Türkçe, English, 简体中文, हिन्दी, Español, العربية, Français, Português (Brasil), Русский, Deutsch, 日本語
 (bkz. [Diller](#diller)). **Tüm veriler bu bilgisayarda kalır, internete hiçbir veri gönderilmez.**
 
-> Durum: **sürüm 1.0.0.** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli
+> Durum: **sürüm 1.0.1.** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli
 > otomatik kapatma, "Neden?" açıklamalı Sistem Sağlığı ve 24 saat / 7 gün grafikleri, Sağlık Skoru, onaylı tek tık işlemli
 > Bakım ekranı, uygulama bazlı kullanım raporları (kategoriler, hedef/sınırlar, haftalık özet), tüm eşiklerin düzenlenebildiği
 > Ayarlar ekranı, "İş bitince uyut", 11 dil ve kurulum dosyası.
@@ -386,7 +386,7 @@ Hepsi tek komut (testler → yayımlama → kurulum dosyası):
 |---|---|
 | `publish\app\` | .NET kurulumu gerektirmeyen (self-contained, ReadyToRun) uygulama klasörü, ~207 MB |
 | `publish\portable\PcSaglikAsistani.exe` | `-Portable` ile: tek dosyalık taşınabilir sürüm, ~72 MB |
-| `installer\Output\PcSaglikAsistani-Kurulum-1.0.0.exe` | Kurulum dosyası (Inno Setup 6 kuruluysa), ~59 MB |
+| `installer\Output\PcSaglikAsistani-Kurulum-1.0.1.exe` | Kurulum dosyası (Inno Setup 6 kuruluysa), ~59 MB |
 
 `-SkipTests` testleri atlar. Inno Setup 6 kurulu değilse betik kurulum adımını atlayıp nasıl kurulacağını yazar:
 

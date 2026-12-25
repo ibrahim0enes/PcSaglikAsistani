@@ -29,8 +29,9 @@ namespace PcSaglik.App;
 ///
 /// Başlatma akışı:
 /// 1. Yardımcı modlar (--setup-elevated / --remove-elevated): yalnızca zamanlanmış görevi oluştur/sil ve çık.
-/// 2. Gelişmiş sensörler açık ama bu işlem yönetici değilse: yönetici görevini çalıştır ve çık (UAC sorusu çıkmaz).
-/// 3. Tek örnek denetimi; ikinci örnek mevcut pencereyi öne getirir.
+/// 2. Uygulama zaten çalışıyorsa penceresini öne getir ve çık. Değilse ve gelişmiş sensörler açıkken bu işlem yönetici
+///    değilse: yönetici görevini çalıştır ve çık (UAC sorusu çıkmaz).
+/// 3. Tek örnek denetimi.
 /// 4. Servisleri kur, izlemeyi başlat, tepsi simgesini oluştur; elle açıldıysa pencereyi göster.
 /// </summary>
 public partial class App : Application
@@ -55,7 +56,7 @@ public partial class App : Application
         if (args.Exit)
         {
             var signalled = SingleInstance.SignalExit();
-            var closed = !signalled || !SingleInstance.IsRunning(TimeSpan.FromSeconds(10));
+            var closed = !SingleInstance.IsRunning(TimeSpan.FromSeconds(signalled ? 10 : 0)); // sinyal gitmediyse (yönetici örneği) hâlâ çalışıyor olabilir
             Log.Information("Kapanma isteği: sinyal {Signalled}, kapandı {Closed}", signalled, closed);
             Shutdown(closed ? 0 : 1);
             return;
@@ -90,6 +91,16 @@ public partial class App : Application
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
             new RoutedEventHandler((sender, _) => Localization.LocalizedWindow.Apply((Window)sender)));
 
+        // Kullanıcı kısayola bastı ve uygulama zaten tepside: penceresini göster. Bu denetim yönetici görevinden ÖNCE yapılır;
+        // görev zaten çalışıyorken yeniden başlatmak "başarılı" döner ama hiçbir pencere açmaz.
+        var openedByUser = !args.Autostart && !args.ToastActivated && !args.ElevatedTask;
+        if (openedByUser && SingleInstance.SignalExisting())
+        {
+            _log.LogInformation("Uygulama zaten çalışıyor; penceresi öne getirildi");
+            Shutdown();
+            return;
+        }
+
         // 2) Gelişmiş sensörler: yönetici örneğine yönlendir
         if (settings.Current.General.AdvancedSensors && !Packaging.IsPackaged && !Elevation.IsElevated && !args.ElevatedTask)
         {
@@ -123,13 +134,15 @@ public partial class App : Application
         // 3) Tek örnek (yönetici görevi, önceki örneğin kapanmasını birkaç saniye bekler)
         if (!SingleInstance.TryAcquire(args.ElevatedTask ? TimeSpan.FromSeconds(10) : TimeSpan.Zero))
         {
-            if (!startHidden && !SingleInstance.SignalExisting())
+            if (!startHidden && !SingleInstance.SignalExisting(TimeSpan.FromSeconds(5)))
                 System.Windows.MessageBox.Show(L.T("PC Sağlık Asistanı zaten çalışıyor. Açmak için sistem tepsisindeki simgeye tıklayın."),
                     L.T("PC Sağlık Asistanı"), System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
             Shutdown();
             return;
         }
         _ownsInstance = true;
+        // Açılış sürerken (sensörler birkaç saniye alabilir) basılan kısayol da duyulsun; pencere açılış bitince gösterilir.
+        SingleInstance.ListenForShowRequests(() => Dispatcher.BeginInvoke(() => ShowMainWindow()));
 
         // 4) Servisler
         // Yazılım çizimi: Bu sade arayüz için GPU gerekmez. Donanım çizimi, hibrit dizüstülerde hem Intel hem NVIDIA
@@ -152,7 +165,6 @@ public partial class App : Application
         SessionEnding += (_, _) => { _log.LogInformation("Windows oturumu sonlanıyor"); StopServices(); };
 
         services.GetRequiredService<TrayService>().Create(() => ShowMainWindow(), reminders.StartBreak, ShowJobWatchWindow, ExitApplication);
-        SingleInstance.ListenForShowRequests(() => Dispatcher.BeginInvoke(() => ShowMainWindow()));
         SingleInstance.ListenForExitRequests(() => Dispatcher.BeginInvoke(() =>
         {
             _log.LogInformation("Kurulum/kaldırma isteğiyle kapanıyor");

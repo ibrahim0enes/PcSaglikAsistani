@@ -60,6 +60,10 @@ public sealed partial class ReminderPopupViewModel : ObservableObject
 
     public event Action? CloseRequested;
 
+    /// <summary>X düğmesi ve Esc: "Atla" ile aynı.</summary>
+    [RelayCommand]
+    private void Dismiss() => Choose(Buttons.First(b => b.Outcome == ReminderOutcome.Skipped));
+
     [RelayCommand]
     private void Choose(PopupButton button)
     {

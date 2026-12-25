@@ -12,22 +12,32 @@
         <Border.Effect>
             <DropShadowEffect BlurRadius="24" ShadowDepth="2" Opacity="0.35" />
         </Border.Effect>
-        <StackPanel>
-            <DockPanel>
-                <ui:SymbolIcon Symbol="Accessibility24" FontSize="26" Margin="0,0,10,0"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                <TextBlock x:Name="Header" Text="{l:T 'Mola zamanı'}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            </DockPanel>
-            <TextBlock x:Name="Countdown" Text="05:00" FontSize="56" FontWeight="Light" HorizontalAlignment="Center" Margin="0,16,0,4"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <ProgressBar x:Name="Progress" Height="4" Minimum="0" Maximum="1" Margin="0,0,0,18" />
-            <TextBlock Text="{l:T 'Şimdi bunu dene:'}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-            <TextBlock x:Name="Step" TextWrapping="Wrap" FontSize="15" Margin="0,6,0,0" MinHeight="44"
-                       Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-            <TextBlock x:Name="Disclaimer" FontSize="11" Margin="0,16,0,0" TextWrapping="Wrap"
-                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-            <ui:Button x:Name="EndButton" Content="{l:T 'Molayı bitir'}" HorizontalAlignment="Right" Margin="0,18,0,0" Click="OnEnd" />
-        </StackPanel>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <!-- Küçük ekranda metin kayar, düğmeler hep görünür kalır. -->
+            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Style="{StaticResource ScrollBody}">
+                    <DockPanel>
+                        <ui:SymbolIcon Symbol="Accessibility24" FontSize="26" Margin="0,0,10,0"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        <TextBlock x:Name="Header" Text="{l:T 'Mola zamanı'}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    </DockPanel>
+                    <TextBlock x:Name="Countdown" Text="05:00" FontSize="56" FontWeight="Light" HorizontalAlignment="Center" Margin="0,16,0,4"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <ProgressBar x:Name="Progress" Height="4" Minimum="0" Maximum="1" Margin="0,0,0,18" />
+                    <TextBlock Text="{l:T 'Şimdi bunu dene:'}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="Step" TextWrapping="Wrap" FontSize="15" Margin="0,6,0,0" MinHeight="44"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="Disclaimer" FontSize="11" Margin="0,16,0,0" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <ui:Button x:Name="EndButton" Grid.Row="1" Content="{l:T 'Molayı bitir'}" HorizontalAlignment="Right" Margin="0,18,0,0" Click="OnEnd" />
+        </Grid>
     </Border>
 </Window>
