@@ -46,6 +46,35 @@ public class ErgonomicsEngineTests
     }
 
     [Fact]
+    public void Muted_reminders_stay_silent_and_return_one_at_a_time()
+    {
+        var (e, c, s) = Create(x => { x.BreakEnabled = x.WaterEnabled = true; x.BreakIntervalMinutes = 50; x.WaterIntervalMinutes = 60; x.MinGapBetweenRemindersMinutes = 3; });
+        var deferred = 0;
+        e.ReminderDeferred += _ => deferred++;
+        s.MutedUntil = c.Now.AddHours(3);
+        e.Tick(Active);
+        Assert.Empty(Run(e, c, TimeSpan.FromHours(3) - TimeSpan.FromSeconds(5)));
+        Assert.Equal(0, deferred);
+        var shown = Run(e, c, TimeSpan.FromMinutes(5));
+        Assert.Equal([ReminderKind.Break, ReminderKind.Water], shown.Select(r => r.Kind));
+        Assert.True(shown[1].CreatedAt - shown[0].CreatedAt >= TimeSpan.FromMinutes(3));
+    }
+
+    [Fact]
+    public void Breaks_are_still_counted_while_muted_and_a_far_future_mute_is_ignored()
+    {
+        var (e, c, s) = Create(x => { x.EyeEnabled = true; x.EyeIntervalMinutes = 20; });
+        s.MutedUntil = c.Now.AddHours(1);
+        var breaks = 0;
+        e.BreakStarted += (_, _) => breaks++;
+        e.Tick(Active);
+        Run(e, c, TimeSpan.FromMinutes(6), new ActivitySample(TimeSpan.FromMinutes(6)));
+        Assert.Equal(1, breaks);
+        s.MutedUntil = c.Now.AddYears(1);
+        Assert.Single(Run(e, c, TimeSpan.FromMinutes(21)));
+    }
+
+    [Fact]
     public void Idle_longer_than_threshold_counts_as_break_and_resets_counters()
     {
         var (e, c, _) = Create(s => { s.EyeEnabled = true; s.EyeIntervalMinutes = 20; s.BreakIdleThresholdMinutes = 5; });

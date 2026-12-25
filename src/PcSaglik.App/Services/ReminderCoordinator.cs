@@ -4,7 +4,9 @@ using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using PcSaglik.App.ViewModels;
 using PcSaglik.App.Views;
+using PcSaglik.Core.Alerts;
 using PcSaglik.Core.Ergonomics;
+using PcSaglik.Core.Localization;
 using PcSaglik.Data;
 using PcSaglik.Platform.SystemIntegration;
 
@@ -28,6 +30,7 @@ public sealed class ReminderCoordinator
     private Dispatcher _dispatcher = null!;
     private ReminderPopup? _popup;
     private BreakWindow? _breakWindow;
+    private bool _alertOpen;
 
     /// <summary>Pencereyi aç (isteğe bağlı sayfa anahtarıyla, ör. "reports").</summary>
     public event Action<string?>? OpenMainWindowRequested;
@@ -53,8 +56,51 @@ public sealed class ReminderCoordinator
         _engine.ReminderDeferred += k => Record(k, ReminderOutcome.Deferred);
     }
 
+    // ---- Geçici susturma ----
+    public DateTime? MutedUntil => _settings.Current.Ergonomics is var e && e.IsMuted(DateTime.Now) ? e.MutedUntil : null;
+
+    public void MuteUntil(DateTime until)
+    {
+        _settings.Update(s => s.Ergonomics.MutedUntil = until);
+        _log.LogInformation("Hatırlatmalar {Until} zamanına kadar susturuldu", until);
+    }
+
+    public void Unmute()
+    {
+        _settings.Update(s => s.Ergonomics.MutedUntil = null);
+        _log.LogInformation("Hatırlatmalar yeniden açıldı");
+    }
+
+    /// <summary>
+    /// Kritik uyarı: normalde Windows bildirimi, yönetici modunda veya bildirim gösterilemezse uygulama içi pencere.
+    /// Ekranda bir hatırlatma varsa üstüne binmez, false döner.
+    /// </summary>
+    public bool ShowAlert(HealthAlert alert)
+    {
+        if (_popup is not null) return false;
+        if (!Elevation.IsElevated && _toast.ShowInfo(alert.Title, alert.Message, alert.Page, L.T("Ayrıntıyı aç"))) return true;
+        var vm = new ReminderPopupViewModel(alert);
+        var popup = new ReminderPopup(vm);
+        popup.Closed += (_, _) =>
+        {
+            _popup = null;
+            _alertOpen = false;
+            if (vm.Selected?.Action == "open") OpenMainWindowRequested?.Invoke(alert.Page);
+        };
+        _popup = popup;
+        _alertOpen = true;
+        popup.Show();
+        return true;
+    }
+
     private void Show(ReminderRequest r)
     {
+        if (_alertOpen)
+        {
+            // Kritik uyarı ekrandayken hatırlatma onu kapatmasın; ertelenmiş gibi biraz sonra yeniden gelir.
+            _engine.Acknowledge(r.Kind, ReminderOutcome.Snoozed, r.Tier);
+            return;
+        }
         try
         {
             Record(r.Kind, ReminderOutcome.Shown, r.Tier);
@@ -63,7 +109,7 @@ public sealed class ReminderCoordinator
 
             var rich = r.Kind == ReminderKind.LongUse;
             if (!rich && !Elevation.IsElevated && _toast.Show(r, text)) return;
-            ShowPopup(new ReminderPopupViewModel(r, text));
+            ShowPopup(r, new ReminderPopupViewModel(r, text));
         }
         catch (Exception ex)
         {
@@ -71,7 +117,7 @@ public sealed class ReminderCoordinator
         }
     }
 
-    private void ShowPopup(ReminderPopupViewModel vm)
+    private void ShowPopup(ReminderRequest r, ReminderPopupViewModel vm)
     {
         _popup?.Close();
         var popup = new ReminderPopup(vm);
@@ -81,10 +127,10 @@ public sealed class ReminderCoordinator
             var choice = vm.Selected;
             if (choice is null)
             {
-                OnResponse(vm.Request.Kind, ReminderOutcome.Ignored, vm.Request.Tier);
+                OnResponse(r.Kind, ReminderOutcome.Ignored, r.Tier);
                 return;
             }
-            OnResponse(vm.Request.Kind, choice.Outcome, vm.Request.Tier);
+            OnResponse(r.Kind, choice.Outcome, r.Tier);
             if (choice.Action == "break") StartBreak();
             if (choice.Action == "nightlight") OpenNightLightSettings();
         };

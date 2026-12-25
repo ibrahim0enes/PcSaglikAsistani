@@ -20,6 +20,7 @@ public sealed class AppSettings
     public MaintenanceSettings Maintenance { get; set; } = new();
     public UsageSettings Usage { get; set; } = new();
     public JobWatchSettings JobWatch { get; set; } = new();
+    public AlertSettings Alerts { get; set; } = new();
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -41,6 +42,7 @@ public sealed class AppSettings
         Maintenance ??= new();
         Usage ??= new();
         JobWatch ??= new();
+        Alerts ??= new();
         General.Language = Localization.L.Find(General.Language)?.Code ?? Localization.L.Auto;
         Monitoring.Normalize();
         Thresholds.Normalize();
@@ -155,6 +157,12 @@ public sealed class ErgonomicsSettings
 
     /// <summary>Tam ekran, oyun, sunum ve toplantı sırasında hatırlatmaları ertele.</summary>
     public bool RespectDoNotDisturb { get; set; } = true;
+
+    /// <summary>"Hatırlatmaları sustur" seçildiyse bu zamana kadar hatırlatma gösterilmez. Yeniden başlatmada korunur.</summary>
+    public DateTime? MutedUntil { get; set; }
+
+    /// <summary>En uzun seçenek ertesi sabahtır; daha ilerisi bozuk kayıt veya değişmiş saat demektir ve yok sayılır.</summary>
+    public bool IsMuted(DateTime now) => MutedUntil is { } m && now < m && m - now <= TimeSpan.FromDays(2);
 
     internal void Normalize()
     {

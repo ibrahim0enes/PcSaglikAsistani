@@ -7,14 +7,28 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,24,16,24">
             <DockPanel>
-                <ui:Button DockPanel.Dock="Right" Content="{l:T 'Mola ver'}" Appearance="Primary" Command="{Binding StartBreakCommand}"
-                           Icon="{ui:SymbolIcon Accessibility24}" VerticalAlignment="Top" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,0,0,0">
+                    <ui:Button Content="{l:T '1 saat sustur'}" Command="{Binding MuteCommand}" Icon="{ui:SymbolIcon AlertOff24}" Margin="0,0,8,0"
+                               ToolTip="{l:T 'Diğer süreler tepsi simgesinin sağ tık menüsünde'}"
+                               Visibility="{Binding CanMute, Converter={StaticResource BoolToVis}}" />
+                    <ui:Button Content="{l:T 'Mola ver'}" Appearance="Primary" Command="{Binding StartBreakCommand}"
+                               Icon="{ui:SymbolIcon Accessibility24}" />
+                </StackPanel>
                 <StackPanel>
                     <TextBlock Text="{l:T 'Kullanım &amp; Sağlık'}" Style="{StaticResource PageTitle}" />
                     <TextBlock Text="{l:T 'Boşta geçen süre (5 dk ve üzeri) mola sayılır. Tam ekran video izlerken geçen süre mola sayılmaz.'}"
                                Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,18" />
                 </StackPanel>
             </DockPanel>
+
+            <Border Style="{StaticResource CardBorder}" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                    Visibility="{Binding MutedText, Converter={StaticResource EmptyToCollapsed}}">
+                <DockPanel>
+                    <ui:Button DockPanel.Dock="Right" Content="{l:T 'Sürdür'}" Command="{Binding UnmuteCommand}" Margin="12,0,0,0" />
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="AlertOff24" FontSize="18" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding MutedText}" Style="{StaticResource Body}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
 
             <Border Style="{StaticResource CardBorder}" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                     Visibility="{Binding DoNotDisturb, Converter={StaticResource EmptyToCollapsed}}">

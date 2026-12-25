@@ -31,6 +31,8 @@ public sealed record SensorReadings
 {
     public double? CpuTemperatureC { get; init; }
     public string? CpuTemperatureSource { get; init; }
+    /// <summary>Değer işlemci sensöründen değil ACPI termal bölgesinden geldi; kritik uyarı için yeterince güvenilir değil.</summary>
+    public bool CpuTemperatureApproximate { get; init; }
     public double? GpuTemperatureC { get; init; }
     public string? GpuName { get; init; }
     public IReadOnlyList<FanReading> Fans { get; init; } = [];

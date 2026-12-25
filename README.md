@@ -6,10 +6,10 @@ Bilgisayarı verimli ve sağlıklı kullanmaya yardım eden, sistem tepsisinde h
 Arayüz 11 dildedir: Türkçe, English, 简体中文, हिन्दी, Español, العربية, Français, Português (Brasil), Русский, Deutsch, 日本語
 (bkz. [Diller](#diller)). **Tüm veriler bu bilgisayarda kalır, internete hiçbir veri gönderilmez.**
 
-> Durum: **sürüm 1.0.1.** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli
+> Durum: **sürüm 1.1.0.** Tepsi uygulaması, canlı izleme, Genel Bakış, mola hatırlatmaları, test modlu güvenli
 > otomatik kapatma, "Neden?" açıklamalı Sistem Sağlığı ve 24 saat / 7 gün grafikleri, Sağlık Skoru, onaylı tek tık işlemli
 > Bakım ekranı, uygulama bazlı kullanım raporları (kategoriler, hedef/sınırlar, haftalık özet), tüm eşiklerin düzenlenebildiği
-> Ayarlar ekranı, "İş bitince uyut", 11 dil ve kurulum dosyası.
+> Ayarlar ekranı, "İş bitince uyut", kritik uyarılar, hatırlatma susturma, ayar yedeği, rapor dışa aktarma, 11 dil ve kurulum dosyası.
 
 ## İndir
 
@@ -275,9 +275,24 @@ Kapatmak için aynı düğmeye basın (görev silinir). Görev Zamanlayıcı'da 
 
 **PawnIO sürücüsü:** Sensör kütüphanesi LibreHardwareMonitor (0.9.6), eski ve Windows Defender tarafından işaretlenen WinRing0
 sürücüsü yerine imzalı **PawnIO** sürücüsünü kullanır. CPU sıcaklığının okunabilmesi için PawnIO'nun bilgisayarda kurulu
-olması gerekir (resmi sitesi: pawnio.eu). Uygulama sürücüyü kendisi indirmez veya kurmaz; kurulu değilse bunu ekranda belirtir.
+olması gerekir (resmi sitesi: pawnio.eu). Uygulama sürücüyü kendisi indirmez veya kurmaz; kurulu değilse Ayarlar → Gelişmiş
+sensörler altında üç adımlık kurulum rehberini, resmi siteyi açan düğmeyi ve "Yeniden denetle" düğmesini gösterir. PawnIO ayrı bir
+sürücüdür: onu destekleyen başka programlar da onunla donanıma erişebilir. Kurmazsanız yalnızca kesin CPU sıcaklığı eksik kalır.
 PawnIO yoksa, yönetici modunda yaklaşık bir değer için ACPI termal bölgesi denenir. GPU sıcaklığı (NVIDIA/AMD) yönetici izni
 gerektirmez.
+
+## Günlük kullanım (1.1.0)
+
+- **Hatırlatmaları sustur:** Tepsi menüsünden 1 saat, 3 saat veya yarın sabaha kadar; "Kullanım & Sağlık" sayfasından 1 saat. Süre
+  dolunca hatırlatmalar kendiliğinden döner. Molalar ve ekran süresi sayılmaya devam eder, kritik uyarılar susmaz.
+- **Kritik uyarılar:** İşlemci veya ekran kartı 1 dakikadan uzun süre kritik sıcaklıkta kalırsa, Windows bir diskte sorun bildirirse
+  veya disk neredeyse dolarsa bildirim çıkar. Her biri Ayarlar'dan kapatılabilir; sıklıkları [VARSAYILANLAR](docs/VARSAYILANLAR.md)
+  dosyasındadır. Oyun veya sunum sırasında uyarı bekletilir.
+- **Ayar yedeği:** Ayarlar → Genel → Yedekle / Geri yükle. Dosyada yalnızca ayarlar bulunur. Geri yükleme otomatik kapatmayı gerçek
+  modda açmaz (test moduna alır), gelişmiş sensör ayarına dokunmaz ve önceki ayarları `settings.json.onceki.json` olarak saklar.
+- **Raporu dışa aktar:** Raporlar → Dışa aktar, seçili günü veya haftayı Excel'de açılan bir CSV dosyasına yazar.
+- **Yeni sürüme bak:** Ayarlar → Hakkında. Sürüm sayfasını tarayıcıda açar; uygulamanın kendisi internete bağlanmaz.
+- Ana pencere son boyutunda ve yerinde açılır; kayıtlı ekran artık yoksa görünen bir ekrana alınır.
 
 ## Diller
 
@@ -386,7 +401,7 @@ Hepsi tek komut (testler → yayımlama → kurulum dosyası):
 |---|---|
 | `publish\app\` | .NET kurulumu gerektirmeyen (self-contained, ReadyToRun) uygulama klasörü, ~207 MB |
 | `publish\portable\PcSaglikAsistani.exe` | `-Portable` ile: tek dosyalık taşınabilir sürüm, ~72 MB |
-| `installer\Output\PcSaglikAsistani-Kurulum-1.0.1.exe` | Kurulum dosyası (Inno Setup 6 kuruluysa), ~59 MB |
+| `installer\Output\PcSaglikAsistani-Kurulum-1.1.0.exe` | Kurulum dosyası (Inno Setup 6 kuruluysa), ~59 MB |
 
 `-SkipTests` testleri atlar. Inno Setup 6 kurulu değilse betik kurulum adımını atlayıp nasıl kurulacağını yazar:
 

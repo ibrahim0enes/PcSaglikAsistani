@@ -157,6 +157,7 @@ public partial class App : Application
         reminders.OpenMainWindowRequested += ShowMainWindow;
         reminders.Start(Dispatcher);
         services.GetRequiredService<AutoShutdownService>().Start(Dispatcher);
+        services.GetRequiredService<HealthAlertService>().Start(Dispatcher);
         monitor.Start();
         services.GetRequiredService<SystemAnalysisService>().Start();
         services.GetRequiredService<UsageService>().Start(Dispatcher);
@@ -236,6 +237,10 @@ public partial class App : Application
             sp.GetRequiredService<PowerActions>(), sp.GetRequiredService<HistoryHolder>().Repository,
             sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ToastNotifier>(),
             sp.GetRequiredService<ILogger<JobWatchService>>()));
+        sc.AddSingleton(sp => new HealthAlertService(
+            sp.GetRequiredService<MonitoringService>(), sp.GetRequiredService<ReminderCoordinator>(),
+            sp.GetRequiredService<HistoryHolder>().Repository, sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<ILogger<HealthAlertService>>()));
         sc.AddSingleton<TrayService>();
         sc.AddSingleton<AdvancedSensorsService>();
         return sc.BuildServiceProvider();
@@ -276,6 +281,7 @@ public partial class App : Application
         {
             var vm = new MainViewModel(CreateNavItems());
             _mainWindow = new MainWindow(vm);
+            PlacementMemory.Attach(_mainWindow, LoadPlacement, SavePlacement);
             _mainWindow.Closed += (_, _) =>
             {
                 vm.Dispose();
@@ -294,6 +300,20 @@ public partial class App : Application
         _mainWindow.Topmost = false;
         _mainWindow.Focus();
         if (page is not null && _mainWindow.DataContext is MainViewModel main) main.Navigate(page);
+    }
+
+    private const string PlacementKey = "main_window_placement";
+
+    private static string? LoadPlacement()
+    {
+        try { return _services?.GetService<HistoryHolder>()?.Repository?.GetState(PlacementKey); }
+        catch (Exception ex) { _log.LogWarning(ex, "Pencere yeri okunamadı"); return null; }
+    }
+
+    private static void SavePlacement(string value)
+    {
+        try { _services?.GetService<HistoryHolder>()?.Repository?.SetState(PlacementKey, value); }
+        catch (Exception ex) { _log.LogWarning(ex, "Pencere yeri kaydedilemedi"); }
     }
 
     private JobWatchWindow? _jobWindow;
@@ -387,17 +407,34 @@ public partial class App : Application
         catch (Exception ex) { _log.LogWarning(ex, "Başlangıç görevi güncellenemedi"); }
     }
 
-    /// <summary>Gelişmiş sensörler açıldıktan sonra: bu örneği kapatıp yönetici görevini başlatır.</summary>
+    /// <summary>Gelişmiş sensörler açıldıktan veya sürücü kurulduktan sonra: bu örneği kapatıp yönetici örneğini başlatır.</summary>
     public static void RestartElevated()
     {
         var app = (App)Current;
         app.StopServices();
-        if (!LaunchElevatedInstance())
+        // Yönetici örneği zaten görevin kendisi olabilir; görev çalışırken yeniden başlatılamaz ("başarılı" döner ama hiçbir şey açılmaz).
+        // O durumda izin zaten var: yeni örnek doğrudan başlatılır ve bu örneğin kapanmasını bekler.
+        if (!(Elevation.IsElevated ? LaunchSelf() : LaunchElevatedInstance()))
         {
             System.Windows.MessageBox.Show(L.T("Yönetici olarak yeniden başlatılamadı. Uygulamayı kapatıp yeniden açmayı deneyin."),
                 L.T("PC Sağlık Asistanı"), System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         }
         app.Shutdown();
+    }
+
+    private static bool LaunchSelf()
+    {
+        try
+        {
+            File.WriteAllText(AppPaths.ManualLaunchFlag, DateTime.UtcNow.ToString("O"));
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppPaths.ExePath, ElevatedTask.Argument) { UseShellExecute = false });
+            return p is not null;
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Uygulama yeniden başlatılamadı");
+            return false;
+        }
     }
 
     /// <summary>Kullanıcının elle açtığını işaretleyip yönetici görevini çalıştırır.</summary>
@@ -489,6 +526,7 @@ public partial class App : Application
             _services.GetService<AutoShutdownService>()?.Dispose();
             _services.GetService<SystemAnalysisService>()?.Dispose();
             _services.GetService<UsageService>()?.Dispose();
+            _services.GetService<HealthAlertService>()?.Dispose();
             _jobWindow?.Close();
             _services.GetService<JobWatchService>()?.Dispose();
             var monitor = _services.GetService<MonitoringService>();

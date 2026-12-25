@@ -53,6 +53,20 @@ Süreler **etkin kullanım** üzerinden sayılır. Mola (boşta kalma, "Mola ver
 ve kesintisiz kullanım oturumunu sıfırlar; su sayacını sıfırlamaz. Tam ekran video izlerken girdi olmasa da süre mola sayılmaz.
 Ekran süresine yalnızca son 2 dk içinde girdi olan (veya tam ekran kullanılan) süre eklenir.
 
+**Susturma:** 1 saat, 3 saat veya yarın sabah 08:00'e kadar (en fazla 2 gün). Sayaçlar ve mola algılama sürer; süre dolunca birikenler
+en az aralıkla, teker teker gösterilir.
+
+## Kritik uyarılar
+
+| Uyarı | Ne zaman | En sık |
+|---|---|---|
+| Aşırı ısınma | CPU veya GPU, kritik eşikte 1 dk'dan uzun kalırsa (3 °C altına inene kadar sürüyor sayılır) | 2 saatte bir |
+| Disk arızası | Windows diski "Arızalı" bildirirse / "Uyarı" bildirirse | günde bir / haftada bir |
+| Dolu disk | Kritik doluluk eşiği aşılır **ve** 50 GB'tan az yer kalırsa | haftada bir |
+
+Hepsi açık gelir, ayrı ayrı kapatılabilir. Açılıştan sonraki ilk 2 dakikada uyarı çıkmaz, iki uyarı arasında en az 5 dk bırakılır. Oyun
+veya sunumda bekletilir (ısınma uyarısı en fazla 12 saat). ACPI'den gelen yaklaşık CPU sıcaklığı uyarı üretmez.
+
 ## Otomatik kapatma
 
 | Ayar | Varsayılan | Aralık |

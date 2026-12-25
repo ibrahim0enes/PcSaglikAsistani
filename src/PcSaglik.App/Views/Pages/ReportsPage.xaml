@@ -21,12 +21,17 @@
                                IsEnabled="{Binding CanGoNext}" Margin="0,0,4,0" />
                     <ui:Button Content="{l:T 'Bugün'}" Command="{Binding GoToCurrentCommand}"
                                Visibility="{Binding IsCurrent, Converter={StaticResource InvertBoolToVis}}" />
+                    <ui:Button Content="{l:T 'Dışa aktar…'}" Icon="{ui:SymbolIcon ArrowDownload24}" Command="{Binding ExportCommand}" Margin="4,0,0,0"
+                               ToolTip="{l:T 'Bu dönemi Excel’de açılabilen bir dosya olarak kaydet'}"
+                               Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}" />
                 </StackPanel>
                 <StackPanel>
-                    <TextBlock Style="{StaticResource PageTitle}">
+                    <TextBlock Style="{StaticResource PageTitle}" TextWrapping="Wrap" Margin="0,0,12,4">
                         <Run Text="{l:T 'Raporlar · '}" /><Run Text="{Binding Title, Mode=OneWay}" />
                     </TextBlock>
                     <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" FontSize="13" />
+                    <TextBlock Text="{Binding ExportStatus}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                               Visibility="{Binding ExportStatus, Converter={StaticResource EmptyToCollapsed}}" />
                 </StackPanel>
             </DockPanel>
 
@@ -39,10 +44,10 @@
 
             <!-- Veri yok -->
             <Border Style="{StaticResource CardBorder}" Margin="0,16,0,0" Visibility="{Binding HasData, Converter={StaticResource InvertBoolToVis}}">
-                <StackPanel Orientation="Horizontal">
-                    <ui:SymbolIcon Symbol="DataPie24" FontSize="22" Margin="0,0,12,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Body}" VerticalAlignment="Center" />
-                </StackPanel>
+                <DockPanel>
+                    <ui:SymbolIcon DockPanel.Dock="Left" Symbol="DataPie24" FontSize="22" Margin="0,0,12,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Body}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
             </Border>
 
             <StackPanel Visibility="{Binding HasData, Converter={StaticResource BoolToVis}}" Margin="0,16,0,0">
@@ -211,10 +216,10 @@
                 </Border>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="16" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                <TextBlock Text="{Binding PrivacyNote}" Style="{StaticResource Caption}" MaxWidth="900" />
-            </StackPanel>
+            <DockPanel Margin="0,8,0,0">
+                <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ShieldCheckmark24" FontSize="16" Margin="0,0,8,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                <TextBlock Text="{Binding PrivacyNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" />
+            </DockPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -13,6 +13,7 @@ namespace PcSaglik.Core.Ergonomics;
 ///   mola sayılır: göz, duruş ve mola sayaçları ile kesintisiz kullanım oturumu sıfırlanır. Su sayacı sıfırlanmaz.
 /// - Bilgisayar uyku/hazırda beklemeden dönerse (turlar arası boşluk eşikten büyük) bu da mola sayılır.
 /// - Rahatsız etmeme durumunda (tam ekran, oyun, sunum, toplantı) hatırlatma gösterilmez, durum bitince gösterilir.
+/// - Kullanıcı hatırlatmaları geçici susturduysa süre bitene kadar hiçbiri gösterilmez.
 /// - Aynı anda birden fazla hatırlatma gerekirse öncelik sırasıyla tek bir tanesi gösterilir; ikisi arasında en az
 ///   <c>MinGapBetweenRemindersMinutes</c> bırakılır.
 ///
@@ -168,7 +169,8 @@ public sealed class ErgonomicsEngine
             foreach (var k in IntervalKinds) _counters[k] += delta;
         }
 
-        if (!_settings.Enabled) return null;
+        // Susturulmuşken sayaçlar işlemeye devam eder: süre bitince en öncelikli hatırlatma gösterilir, diğerleri aralıklı gelir.
+        if (!_settings.Enabled || _settings.IsMuted(now)) return null;
 
         var due = FindDue(now);
         if (due is null) return null;

@@ -69,6 +69,19 @@ public sealed class SettingsService
         Changed?.Invoke(next);
     }
 
+    /// <summary>Tüm ayarları değiştirir (yedekten geri yükleme). Öncekiler "settings.json.onceki.json" olarak saklanır.</summary>
+    public void Replace(AppSettings settings)
+    {
+        lock (_gate)
+        {
+            // Kopya alınamazsa geri yükleme de yapılmaz: kullanıcı eski ayarlarını kaybetmesin.
+            if (File.Exists(_path)) File.Copy(_path, _path + ".onceki.json", overwrite: true);
+            Current = settings.Clone().Normalize();
+            Save(Current);
+        }
+        Changed?.Invoke(Current);
+    }
+
     private void Save(AppSettings s)
     {
         try

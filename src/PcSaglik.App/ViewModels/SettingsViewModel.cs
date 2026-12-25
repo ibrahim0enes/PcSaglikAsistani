@@ -138,6 +138,119 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty] public partial string? StatusMessage { get; set; }
 
+    // ---- Kritik uyarılar ----
+    [ObservableProperty] public partial bool AlOverheat { get; set; }
+    [ObservableProperty] public partial bool AlDiskHealth { get; set; }
+    [ObservableProperty] public partial bool AlDiskFull { get; set; }
+
+    // ---- Hakkında ----
+    public string VersionText => L.F($"Sürüm {AppVersion}");
+    private static string AppVersion => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?";
+    /// <summary>Microsoft Store sürümünü Store günceller; GitHub sayfası orada yanıltıcı olur.</summary>
+    public bool CanCheckVersion => !Packaging.IsPackaged;
+
+    [RelayCommand]
+    private void CheckVersion() => OpenWeb(WebLink.Releases);
+
+    private void OpenWeb(string url)
+    {
+        if (!WebLink.Open(url)) StatusMessage = L.F($"Tarayıcı açılamadı. Adres: {url}");
+    }
+
+    // ---- PawnIO rehberi ----
+    /// <summary>Gelişmiş sensörler açık ama işlemci sıcaklığını okuyacak sürücü yok: kurulum adımları gösterilir.</summary>
+    [ObservableProperty] public partial bool ShowPawnIoGuide { get; set; }
+
+    [RelayCommand]
+    private void OpenPawnIo() => OpenWeb(WebLink.PawnIo);
+
+    [RelayCommand]
+    private async Task RecheckPawnIoAsync()
+    {
+        UpdateAdvancedStatus();
+        if (!_advanced.IsPawnIoInstalled)
+        {
+            StatusMessage = L.T("PawnIO henüz kurulu görünmüyor. Kurulumu tamamladıktan sonra yeniden dene.");
+            return;
+        }
+        StatusMessage = L.T("PawnIO bulundu. İşlemci sıcaklığı uygulama yeniden başlayınca okunur.");
+        var restart = await new WpfUiMessageBox
+        {
+            Title = L.T("Yeniden başlatma"),
+            Content = L.T("PawnIO bulundu. İşlemci sıcaklığının okunması için uygulama yeniden başlatılsın mı?"),
+            PrimaryButtonText = L.T("Şimdi yeniden başlat"),
+            CloseButtonText = L.T("Sonra"),
+        }.ShowDialogAsync();
+        if (restart == WpfUiMessageBoxResult.Primary) App.RestartElevated();
+    }
+
+    // ---- Ayar yedeği ----
+    private static string BackupFilter => L.T("Ayar yedeği") + " (*.json)|*.json";
+
+    [RelayCommand]
+    private void ExportSettings()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = FormattableString.Invariant($"pc-saglik-ayarlar-{DateTime.Now:yyyy-MM-dd}.json"),
+            Filter = BackupFilter,
+            DefaultExt = ".json",
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, SettingsBackup.Create(_settings.Current, AppVersion, DateTime.Now));
+            StatusMessage = L.F($"Kayıtlı ayarlar yedeklendi: {dialog.FileName}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = L.T("Dosya yazılamadı: ") + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportSettingsAsync()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = BackupFilter };
+        if (dialog.ShowDialog() != true) return;
+        BackupResult backup;
+        try
+        {
+            backup = new FileInfo(dialog.FileName).Length > SettingsBackup.MaxFileBytes
+                ? new(null, L.T("Bu dosya bir PC Sağlık Asistanı ayar yedeği değil."))
+                : SettingsBackup.Read(await File.ReadAllTextAsync(dialog.FileName), _settings.Current);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = L.T("Dosya okunamadı: ") + ex.Message;
+            return;
+        }
+        if (backup.Settings is not { } restored)
+        {
+            StatusMessage = backup.Error;
+            return;
+        }
+
+        var confirm = await new WpfUiMessageBox
+        {
+            Title = L.T("Ayarlar geri yüklensin mi?"),
+            Content = L.F($"{backup.CreatedAt:dd.MM.yyyy HH:mm} tarihli yedekteki ayarlar şimdiki ayarlarının yerine geçecek. Kullanım geçmişin ve gelişmiş sensör ayarın değişmez.") +
+                      (backup.ShutdownSetToTest ? "\n\n" + L.T("Güvenlik için otomatik kapatma test modunda açılacak; gerçek modu istersen kendin açarsın.") : ""),
+            PrimaryButtonText = L.T("Geri yükle"),
+            CloseButtonText = L.T("Vazgeç"),
+            MaxWidth = 560,
+        }.ShowDialogAsync();
+        if (confirm != WpfUiMessageBoxResult.Primary) return;
+        try { _settings.Replace(restored); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = L.T("Geri yüklenemedi, ayarların değişmedi: ") + ex.Message;
+            return;
+        }
+        Load(_settings.Current);
+        StatusMessage = L.T("Ayarlar yedekten geri yüklendi.");
+    }
+
     // ---- Kullanım raporları ----
     public IReadOnlyList<DayOption> Days => DayOption.All;
     public IReadOnlyList<string> Hours { get; } = Enumerable.Range(0, 24).Select(h => $"{h:00}:00").ToList();
@@ -249,6 +362,9 @@ public sealed partial class SettingsViewModel : PageViewModel
         MonitoringRows = SettingRowFactory.Monitoring(s.Monitoring);
         JobRows = SettingRowFactory.JobWatch(s.JobWatch);
         JwMorningSummary = s.JobWatch.MorningSummary;
+        AlOverheat = s.Alerts.Overheat;
+        AlDiskHealth = s.Alerts.DiskHealth;
+        AlDiskFull = s.Alerts.DiskFull;
     }
 
     private void RefreshAutoShutdownLive()
@@ -373,6 +489,9 @@ public sealed partial class SettingsViewModel : PageViewModel
             SettingRowFactory.Apply(MonitoringRows, s.Monitoring);
             SettingRowFactory.Apply(JobRows, s.JobWatch);
             s.JobWatch.MorningSummary = JwMorningSummary;
+            s.Alerts.Overheat = AlOverheat;
+            s.Alerts.DiskHealth = AlDiskHealth;
+            s.Alerts.DiskFull = AlDiskFull;
         });
         Load(_settings.Current); // normalleştirilmiş değerleri göster
         StatusMessage = L.F($"Ayarlar kaydedildi ({DateTime.Now:HH:mm:ss}).");
@@ -450,10 +569,11 @@ public sealed partial class SettingsViewModel : PageViewModel
         }
         var elevated = Elevation.IsElevated;
         var pawn = _advanced.IsPawnIoInstalled;
+        ShowPawnIoGuide = AdvancedEnabled && !pawn;
         AdvancedStatus = (AdvancedEnabled, elevated, pawn) switch
         {
             (true, true, true) => L.T("Etkin: uygulama yönetici olarak çalışıyor, PawnIO sürücüsü kurulu."),
-            (true, true, false) => L.T("Yönetici modu etkin, ancak CPU sıcaklığı için PawnIO sürücüsü kurulu değil. README'deki 'Gelişmiş sensörler' bölümüne bakın."),
+            (true, true, false) => L.T("Yönetici modu etkin, ancak CPU sıcaklığı için PawnIO sürücüsü kurulu değil. Kurulum adımları aşağıda."),
             (true, false, _) => L.T("Açık, ancak bu oturumda uygulama yönetici olarak çalışmıyor. Uygulamayı yeniden başlatın."),
             (false, true, _) => L.T("Kapalı. (Uygulama şu an yönetici olarak çalışıyor; bir sonraki açılışta normal izinle başlayacak.)"),
             _ => L.T("Kapalı: uygulama yönetici izni olmadan çalışıyor."),

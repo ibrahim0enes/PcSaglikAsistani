@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using PcSaglik.App.Services;
 using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Models;
+using PcSaglik.Core.Power;
 using PcSaglik.Data;
 using PcSaglik.Core.Localization;
 
@@ -40,6 +41,9 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
     [ObservableProperty] public partial string BreaksToday { get; set; } = "";
     [ObservableProperty] public partial string LongestSession { get; set; } = "";
     [ObservableProperty] public partial string? DoNotDisturb { get; set; }
+    /// <summary>Hatırlatmalar geçici susturulmuşsa bitişini söyleyen metin, değilse null.</summary>
+    [ObservableProperty] public partial string? MutedText { get; set; }
+    [ObservableProperty] public partial bool CanMute { get; set; }
     [ObservableProperty] public partial IReadOnlyList<UpcomingReminder> Upcoming { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<OutcomeStat> Stats { get; set; } = [];
 
@@ -79,7 +83,10 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
         LongestSession = Format.Duration(longest);
 
         var e = _settings.Current.Ergonomics;
-        string When(ReminderKind k) => !e.Enabled ? L.T("Kapalı") : _engine.TimeUntil(k) is { } t
+        var muted = e.Enabled ? _reminders.MutedUntil : null;
+        MutedText = muted is { } until ? L.F($"Hatırlatmalar susturuldu ({AutoShutdownEngine.Until(until, DateTime.Now)}). Kritik uyarılar yine gösterilir.") : null;
+        CanMute = e.Enabled && muted is null;
+        string When(ReminderKind k) => !e.Enabled ? L.T("Kapalı") : muted is not null ? L.T("Susturuldu") : _engine.TimeUntil(k) is { } t
             ? onBreak ? L.T("Moladan sonra") : L.F($"{Math.Max(1, (int)Math.Ceiling(t.TotalMinutes))} dk sonra")
             : L.T("Kapalı");
         Upcoming =
@@ -94,5 +101,19 @@ public sealed partial class ErgonomicsViewModel : LivePageViewModel
     }
 
     [RelayCommand] private void StartBreak() => _reminders.StartBreak();
+    [RelayCommand]
+    private void Mute()
+    {
+        _reminders.MuteUntil(DateTime.Now.AddHours(1));
+        OnSecond();
+    }
+
+    [RelayCommand]
+    private void Unmute()
+    {
+        _reminders.Unmute();
+        OnSecond();
+    }
+
     [RelayCommand] private void OpenSettings() => _navigate("settings");
 }

@@ -165,7 +165,7 @@
                 <ui:Button DockPanel.Dock="Right" Content="{l:T 'Şimdi tara'}" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding ScanCommand}"
                            IsEnabled="{Binding IsScanning, Converter={StaticResource InvertBool}}" VerticalAlignment="Bottom" Margin="0,0,0,10" />
                 <TextBlock DockPanel.Dock="Right" Text="{Binding ScanStatus}" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="0,0,12,18" />
-                <TextBlock Text="{l:T 'Donanım ve güncellemeler'}" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{l:T 'Donanım ve güncellemeler'}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" VerticalAlignment="Bottom" />
             </DockPanel>
             <Border Style="{StaticResource CardBorder}">
                 <ItemsControl ItemsSource="{Binding Hardware}" ItemTemplate="{StaticResource InfoRowTemplate}" />

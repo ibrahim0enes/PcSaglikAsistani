@@ -180,6 +180,13 @@ Almanca ve Japonca.
 ### Arama terimleri (Store, en fazla 7)
 mola hatırlatıcı · ekran süresi · sistem izleme · ergonomi · otomatik kapatma · kullanım raporu · pc sağlık
 
+### Sürüm notları (1.1.0)
+- Hatırlatmalar tepsi menüsünden 1 saat, 3 saat veya yarın sabaha kadar susturulabiliyor.
+- Aşırı ısınma, disk arızası ve dolu disk için uyarı.
+- Ayarları yedekleme ve geri yükleme; raporları Excel'de açılan dosyaya aktarma.
+- İşlemci sıcaklığı için adım adım kurulum rehberi, "Yeni sürüme bak" düğmesi.
+- Ana pencere son boyutunda ve yerinde açılıyor.
+
 ### Sürüm notları (1.0.1)
 - Mola, duruş, gece ve uzun kullanım hatırlatmaları artık ekrandan taşmıyor; düğmeler her zaman görünür. X düğmesi ve Esc
   ile kapatılabilir.
@@ -232,6 +239,10 @@ explanations and Health Score · Eye, posture, movement and water breaks · Per-
 Cancelable auto sleep/shutdown · Maintenance tips · 11 languages, light and dark theme · All data stays local
 
 **Search terms:** break reminder · screen time · system monitor · ergonomics · auto shutdown · sleep when done · pc health
+
+**Release notes (1.1.0):** Mute reminders for 1 hour, 3 hours or until tomorrow morning from the tray menu. Alerts for overheating, disk
+failure and a full disk. Back up and restore settings, export reports to a file that opens in Excel. Step-by-step guide for CPU temperature
+and a button to check for a new version. The main window reopens where you left it.
 
 **Release notes (1.0.1):** Reminders no longer run off the screen; their buttons always stay visible, and you can close them with X or
 Esc. The shortcut now opens the window when the app is already in the tray with advanced sensors on. Windows fit small and high-DPI

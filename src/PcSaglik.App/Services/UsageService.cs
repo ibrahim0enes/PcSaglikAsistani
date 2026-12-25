@@ -150,12 +150,12 @@ public sealed class UsageService : IDisposable
     }
 
     private bool Quiet(ActivitySample activity) =>
-        activity.DoNotDisturb && _settings.Current.Ergonomics.RespectDoNotDisturb;
+        _settings.Current.Ergonomics is var e && ((activity.DoNotDisturb && e.RespectDoNotDisturb) || e.IsMuted(DateTime.Now));
 
     private void CheckAlerts(DateTime now, ActivitySample activity, UsageSettings s)
     {
         if (!s.LimitNotifications && !s.GoalNotifications) return;
-        if (Quiet(activity)) return; // tam ekran/toplantıda rahatsız etme; bir sonraki denetimde gösterilir
+        if (Quiet(activity)) return; // tam ekranda, toplantıda veya susturulmuşken rahatsız etme; bir sonraki denetimde gösterilir
 
         Dictionary<string, long> byCat;
         long total;

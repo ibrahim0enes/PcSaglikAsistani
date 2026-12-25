@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PcSaglik.Core.Alerts;
 using PcSaglik.Core.Ergonomics;
 using PcSaglik.Core.Localization;
 
@@ -12,7 +13,6 @@ public sealed partial class ReminderPopupViewModel : ObservableObject
 {
     public ReminderPopupViewModel(ReminderRequest request, ReminderText text)
     {
-        Request = request;
         Title = text.Title;
         Message = text.Message;
         Tips = text.Tips;
@@ -42,18 +42,32 @@ public sealed partial class ReminderPopupViewModel : ObservableObject
         };
     }
 
-    public ReminderRequest Request { get; }
+    /// <summary>Kritik durum uyarısı (aşırı ısınma, disk).</summary>
+    public ReminderPopupViewModel(HealthAlert alert)
+    {
+        Title = alert.Title;
+        Message = alert.Message;
+        IsAlert = true;
+        Buttons =
+        [
+            new(L.T("Ayrıntıyı aç"), ReminderOutcome.Done, true, "open"),
+            new(L.T("Kapat"), ReminderOutcome.Skipped, false, ""),
+        ];
+    }
+
+    public bool IsAlert { get; }
     public string Title { get; }
     public string Message { get; }
-    public IReadOnlyList<string> Tips { get; }
-    public IReadOnlyList<string> Consequences { get; }
-    public IReadOnlyList<string> StretchSteps { get; }
+    public IReadOnlyList<string> Tips { get; } = [];
+    public IReadOnlyList<string> Consequences { get; } = [];
+    public IReadOnlyList<string> StretchSteps { get; } = [];
     public bool HasConsequences => Consequences.Count > 0;
     public bool HasStretch => StretchSteps.Count > 0;
     public bool ShowDisclaimer { get; }
     public string Disclaimer => ReminderContent.MedicalDisclaimer;
     public IReadOnlyList<PopupButton> Buttons { get; }
-    public bool IsRich => HasConsequences || HasStretch;
+    /// <summary>Okunması veya fark edilmesi zaman alan içerik: 45 sn yerine 5 dk açık kalır.</summary>
+    public bool IsRich => HasConsequences || HasStretch || IsAlert;
 
     /// <summary>Kullanıcının seçtiği düğme (pencere kapanınca okunur). null → yanıt verilmedi.</summary>
     public PopupButton? Selected { get; private set; }

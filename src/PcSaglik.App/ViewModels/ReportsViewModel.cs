@@ -165,6 +165,32 @@ public sealed partial class ReportsViewModel : PageViewModel
         Load();
     }
 
+    [ObservableProperty] public partial string? ExportStatus { get; set; }
+
+    /// <summary>Ekrandaki dönemi, kullanıcının seçtiği yere Excel'de açılabilen bir dosya olarak yazar.</summary>
+    [RelayCommand]
+    private void Export()
+    {
+        if (_report is not { HasData: true } report) return;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = UsageReportCsv.FileName(report.Period),
+            Filter = L.T("Excel tablosu") + " (*.csv)|*.csv",
+            DefaultExt = ".csv",
+        };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            // BOM: Excel dosyayı UTF-8 olarak tanısın, Türkçe ve diğer harfler bozulmasın.
+            File.WriteAllText(dialog.FileName, UsageReportCsv.Build(report, DateTime.Now, L.WindowsListSeparator), new System.Text.UTF8Encoding(true));
+            ExportStatus = L.F($"Rapor kaydedildi: {dialog.FileName}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ExportStatus = L.T("Dosya yazılamadı: ") + ex.Message;
+        }
+    }
+
     [RelayCommand] private void OpenSettings() => _navigate("settings");
 
     private void Load()
@@ -298,7 +324,11 @@ public sealed partial class ReportsViewModel : PageViewModel
             ? L.F($"Şu an: {L.Maybe(cur.DisplayName)} ({_settings.Current.Usage.Category(AppCategoryCatalog.Resolve(cur.Id, _settings.Current.Usage)).DisplayName})")
             : null;
 
-        if (periodChanged) AnimationKey = r.Period;
+        if (periodChanged)
+        {
+            AnimationKey = r.Period;
+            ExportStatus = null;
+        }
     }
 
     private void BuildApps(UsageReport r)

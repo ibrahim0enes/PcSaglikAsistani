@@ -60,6 +60,7 @@ public sealed class LhmSensorProvider : ISensorProvider
         EnsureOpen();
         double? cpuTemp = null, gpuTemp = null;
         string? cpuSource = null, gpuName = null;
+        var approximate = false;
         var fans = new List<FanReading>();
 
         if (_computer is not null)
@@ -102,13 +103,15 @@ public sealed class LhmSensorProvider : ISensorProvider
         if (cpuTemp is null && _elevated)
         {
             cpuTemp = ReadAcpiFallback();
-            if (cpuTemp is not null) cpuSource = L.T("ACPI termal bölge (yaklaşık)");
+            approximate = cpuTemp is not null;
+            if (approximate) cpuSource = L.T("ACPI termal bölge (yaklaşık)");
         }
 
         return new SensorReadings
         {
             CpuTemperatureC = cpuTemp,
             CpuTemperatureSource = cpuSource,
+            CpuTemperatureApproximate = approximate,
             GpuTemperatureC = gpuTemp,
             GpuName = gpuName,
             Fans = fans,
@@ -119,7 +122,7 @@ public sealed class LhmSensorProvider : ISensorProvider
     private string UnavailableReason()
     {
         if (!_elevated) return L.T("CPU sıcaklığı için yönetici izni gerekli (Ayarlar → Gelişmiş sensörler).");
-        if (!_pawnIoInstalled) return L.T("CPU sıcaklığı için PawnIO sürücüsü kurulu değil (README → Gelişmiş sensörler).");
+        if (!_pawnIoInstalled) return L.T("CPU sıcaklığı için PawnIO sürücüsü kurulu değil (kurulum adımları: Ayarlar → Gelişmiş sensörler).");
         return L.T("Bu donanımda CPU sıcaklık sensörü okunamadı.");
     }
 

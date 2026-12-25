@@ -61,7 +61,7 @@ public sealed partial class SystemHealthViewModel : LivePageViewModel
         _navigate = navigate;
         _sampler = new ProcessSampler(gpuByPid);
         SensorMode = Elevation.IsElevated
-            ? SensorEnvironment.IsPawnIoInstalled ? L.T("Gelişmiş sensörler etkin (yönetici modu, PawnIO kurulu)") : L.T("Yönetici modu etkin, ancak PawnIO sürücüsü kurulu değil")
+            ? SensorEnvironment.IsPawnIoInstalled ? L.T("Gelişmiş sensörler etkin (yönetici modu, PawnIO kurulu)") : L.T("Yönetici modu etkin, ancak PawnIO sürücüsü kurulu değil. Kurulum adımları: Ayarlar → Gelişmiş sensörler.")
             : L.T("Normal mod (yönetici izni yok). CPU sıcaklığı ve fanlar için Ayarlar → Gelişmiş sensörler.");
         Rows =
         [

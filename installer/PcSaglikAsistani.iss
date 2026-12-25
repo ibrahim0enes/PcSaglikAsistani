@@ -5,7 +5,7 @@
 #define AppName "PC Sağlık Asistanı"
 #define AppExe "PcSaglikAsistani.exe"
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.1.0"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\publish\app"

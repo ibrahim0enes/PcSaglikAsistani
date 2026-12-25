@@ -9,13 +9,14 @@ using PcSaglik.Core.Localization;
 
 namespace PcSaglik.App.Services;
 
-/// <summary>Sistem tepsisi simgesi ve sağ tık menüsü: Aç, Mola ver, Otomatik kapatmayı geçici durdur, Çıkış.</summary>
+/// <summary>Sistem tepsisi simgesi ve sağ tık menüsü: Aç, Mola ver, Hatırlatmaları sustur, Otomatik kapatmayı geçici durdur, Çıkış.</summary>
 public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engine, AutoShutdownService autoShutdown,
-    JobWatchService jobs) : IDisposable
+    JobWatchService jobs, ReminderCoordinator reminders, SettingsService settings) : IDisposable
 {
     private TaskbarIcon? _icon;
     private DispatcherTimer? _tooltipTimer;
     private MenuItem? _pauseItem;
+    private MenuItem? _muteItem;
     private MenuItem? _jobItem;
     private Action? _openJobWindow;
     private Func<ContextMenu>? _buildMenu;
@@ -56,6 +57,8 @@ public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engi
         Localization.LocalizedWindow.Apply(menu);
         menu.Items.Add(Item(L.T("Aç"), open, bold: true));
         menu.Items.Add(Item(L.T("Mola ver"), takeBreak));
+        _muteItem = new MenuItem();
+        menu.Items.Add(_muteItem);
         _jobItem = new MenuItem();
         _jobItem.Click += (_, _) =>
         {
@@ -65,7 +68,8 @@ public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engi
         menu.Items.Add(_jobItem);
         _pauseItem = new MenuItem();
         menu.Items.Add(_pauseItem);
-        menu.Opened += (_, _) => { UpdatePauseItem(); UpdateJobItem(); };
+        menu.Opened += (_, _) => { UpdateMuteItem(); UpdatePauseItem(); UpdateJobItem(); };
+        UpdateMuteItem();
         UpdateJobItem();
         UpdatePauseItem();
         menu.Items.Add(new Separator());
@@ -79,11 +83,7 @@ public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engi
     private void UpdatePauseItem()
     {
         var item = _pauseItem!;
-        item.Items.Clear();
-        item.IsEnabled = true;
-        item.ToolTip = null;
-        // Önceki tıklama işleyicisini temizlemek için Click yerine Tag üzerinden çalışılır.
-        item.Click -= OnPauseItemClick;
+        ResetItem(item, OnPauseItemClick);
 
         var s = autoShutdown.Settings;
         if (!s.Enabled)
@@ -101,11 +101,53 @@ public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engi
         }
 
         item.Header = L.T("Otomatik kapatmayı geçici durdur");
-        var now = DateTime.Now;
-        item.Items.Add(Item(L.T("1 saat"), () => autoShutdown.PauseUntil(DateTime.Now.AddHours(1))));
-        item.Items.Add(Item(L.T("3 saat"), () => autoShutdown.PauseUntil(DateTime.Now.AddHours(3))));
-        var morning = AutoShutdownService.NextMorning(now);
-        item.Items.Add(Item(L.F($"Yarın sabaha kadar ({morning:HH:mm})"), () => autoShutdown.PauseUntil(AutoShutdownService.NextMorning(DateTime.Now))));
+        AddDurations(item, autoShutdown.PauseUntil);
+    }
+
+    /// <summary>Hatırlatmaları geçici susturma. Kritik uyarıları ve kapatma uyarısını etkilemez.</summary>
+    private void UpdateMuteItem()
+    {
+        var item = _muteItem!;
+        ResetItem(item, OnMuteItemClick);
+
+        if (!settings.Current.Ergonomics.Enabled)
+        {
+            item.Header = L.T("Hatırlatmalar kapalı");
+            item.IsEnabled = false;
+            item.ToolTip = L.T("Ayarlar → Sağlıklı kullanım bölümünden açabilirsiniz");
+            return;
+        }
+        if (reminders.MutedUntil is { } until)
+        {
+            item.Header = L.F($"Hatırlatmaları sürdür ({AutoShutdownEngine.Until(until, DateTime.Now)})");
+            item.Click += OnMuteItemClick;
+            return;
+        }
+        item.Header = L.T("Hatırlatmaları sustur");
+        AddDurations(item, reminders.MuteUntil);
+    }
+
+    private static void ResetItem(MenuItem item, System.Windows.RoutedEventHandler click)
+    {
+        item.Items.Clear();
+        item.IsEnabled = true;
+        item.ToolTip = null;
+        item.Click -= click;
+    }
+
+    private static void AddDurations(MenuItem item, Action<DateTime> until)
+    {
+        item.Items.Add(Item(L.T("1 saat"), () => until(DateTime.Now.AddHours(1))));
+        item.Items.Add(Item(L.T("3 saat"), () => until(DateTime.Now.AddHours(3))));
+        var morning = AutoShutdownService.NextMorning(DateTime.Now);
+        item.Items.Add(Item(L.F($"Yarın sabaha kadar ({morning:HH:mm})"), () => until(AutoShutdownService.NextMorning(DateTime.Now))));
+    }
+
+    private void OnMuteItemClick(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (e.OriginalSource != sender) return;
+        reminders.Unmute();
+        UpdateTooltip();
     }
 
     private void UpdateJobItem()
@@ -125,10 +167,11 @@ public sealed class TrayService(MonitoringService monitor, ErgonomicsEngine engi
         if (_icon is null) return;
         var score = monitor.LatestScore is { } s ? L.F($"Sağlık skoru: {s.Value}") : L.T("Ölçülüyor…");
         var use = engine.IsOnBreak ? L.T("Moladasın") : L.F($"Kesintisiz: {Format.Duration(engine.ContinuousUse)}");
+        var muted = reminders.MutedUntil is not null ? L.T("\nHatırlatmalar susturuldu") : "";
         var auto = autoShutdown.Settings.Enabled ? L.T("\nOto. kapatma: ") + ShortState(autoShutdown.Status.State) + (autoShutdown.Settings.TestMode ? L.T(" (test)") : "") : "";
         var job = jobs.Current is { } j ? L.T("\nİzlenen iş: ") + j.Name : "";
         // Tepsi ipucu en fazla 127 karakter olabilir.
-        var text = L.F($"PC Sağlık Asistanı\n{score}\n{use}{job}{auto}");
+        var text = L.F($"PC Sağlık Asistanı\n{score}\n{use}{muted}{job}{auto}");
         _icon.ToolTipText = text.Length > 127 ? text[..127] : text;
     }
 

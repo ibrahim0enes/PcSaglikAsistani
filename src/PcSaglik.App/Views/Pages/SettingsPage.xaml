@@ -50,6 +50,19 @@
                     </DockPanel>
                 </Border>
 
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="{l:T 'Yedekle…'}" Command="{Binding ExportSettingsCommand}" Margin="0,0,8,0" />
+                            <ui:Button Content="{l:T 'Geri yükle…'}" Command="{Binding ImportSettingsCommand}" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{l:T 'Ayarları yedekle'}" Style="{StaticResource Body}" />
+                            <TextBlock Text="{l:T 'Yalnızca ayarları içeren bir dosya oluşturur; kullanım geçmişi eklenmez. Dosyada kategorilere ayırdığın uygulamaların adları bulunabilir.'}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
                 <TextBlock Text="{l:T 'Gelişmiş sensörler'}" Style="{StaticResource SectionTitle}" />
                 <Border Style="{StaticResource SettingRow}">
                     <StackPanel>
@@ -74,10 +87,54 @@
                                 <TextBlock Text="{Binding AdvancedStatus}" Style="{StaticResource Caption}" Margin="0,2,0,0" />
                             </StackPanel>
                         </DockPanel>
+                        <Border Visibility="{Binding ShowPawnIoGuide, Converter={StaticResource BoolToVis}}" Margin="0,12,0,0" Padding="14,12" CornerRadius="6"
+                                Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                            <StackPanel>
+                                <TextBlock Text="{l:T 'İşlemci sıcaklığı için PawnIO kurulumu'}" Style="{StaticResource Body}" FontWeight="SemiBold" />
+                                <TextBlock Text="{l:T 'PawnIO, donanım sensörlerini okumaya yarayan ayrı bir sürücüdür; bu uygulamanın parçası değildir ve onu kullanan başka programlar da donanıma erişebilir. Kurmazsan yalnızca kesin işlemci sıcaklığı eksik kalır, diğer her şey çalışır.'}"
+                                           Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                <TextBlock Text="{l:T '1. Resmi siteyi aç ve kurulum dosyasını indir (pawnio.eu).'}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                <TextBlock Text="{l:T '2. Dosyayı çalıştır ve imzalı resmi sürümü (Official) seçili bırak.'}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                <TextBlock Text="{l:T '3. Kurulum bitince buraya dönüp Yeniden denetle düğmesine bas.'}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                <WrapPanel Margin="0,10,0,0">
+                                    <ui:Button Content="{l:T 'Resmi siteyi aç'}" Command="{Binding OpenPawnIoCommand}" Icon="{ui:SymbolIcon Open24}" Margin="0,0,8,0" />
+                                    <ui:Button Content="{l:T 'Yeniden denetle'}" Command="{Binding RecheckPawnIoCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
                         <Expander Header="{l:T 'Neden yönetici izni gerekiyor?'}" Margin="0,10,0,0" Visibility="{Binding AdvancedAvailable, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{Binding AdvancedExplanation}" Style="{StaticResource Caption}" Margin="4,6,0,0" />
                         </Expander>
                     </StackPanel>
+                </Border>
+
+                <TextBlock Text="{l:T 'Kritik uyarılar'}" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AlOverheat}" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{l:T 'Aşırı ısınma'}" Style="{StaticResource Body}" />
+                            <TextBlock Text="{l:T 'İşlemci veya ekran kartı 1 dakikadan uzun süre kritik sıcaklıkta kalırsa (en fazla 2 saatte bir)'}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AlDiskHealth}" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{l:T 'Disk arızası'}" Style="{StaticResource Body}" />
+                            <TextBlock Text="{l:T 'Windows bir diskte sorun bildirirse (en fazla günde bir)'}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding AlDiskFull}" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{l:T 'Dolu disk'}" Style="{StaticResource Body}" />
+                            <TextBlock Text="{l:T 'Kritik doluluk eşiği aşılır ve 50 GB’tan az yer kalırsa (en fazla haftada bir)'}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
 
                 <TextBlock Text="{l:T 'Sağlıklı kullanım'}" Style="{StaticResource SectionTitle}" />
@@ -635,6 +692,19 @@
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Text="{l:T 'Uygulama kullanım geçmişini sil'}" Style="{StaticResource Body}" />
                             <TextBlock Text="{l:T 'Hangi uygulamada ne kadar zaman geçirdiğine dair kayıtları kalıcı olarak siler. Onay istenir.'}" Style="{StaticResource Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <TextBlock Text="{l:T 'Hakkında'}" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource SettingRow}">
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="{l:T 'Yeni sürüme bak'}" Command="{Binding CheckVersionCommand}" Icon="{ui:SymbolIcon Open24}" VerticalAlignment="Center"
+                                   Visibility="{Binding CanCheckVersion, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding VersionText}" Style="{StaticResource Body}" />
+                            <TextBlock Text="{l:T 'Düğme sürüm sayfasını tarayıcında açar. Uygulama yeni sürümü kendisi denetlemez ve internete bağlanmaz.'}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                       Visibility="{Binding CanCheckVersion, Converter={StaticResource BoolToVis}}" />
                         </StackPanel>
                     </DockPanel>
                 </Border>

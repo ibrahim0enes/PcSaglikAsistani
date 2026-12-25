@@ -1,6 +1,6 @@
 # Geliştirme planı
 
-Tarih: 25.12.2026 · Durum: **Aşama A tamamlandı (1.0.1)**; B, C ve D onay bekliyor
+Tarih: 25.12.2026 · Durum: **Aşama A (1.0.1) yayınlandı, Aşama B (1.1.0) hazır, henüz yayınlanmadı**; C ve D onay bekliyor
 
 ## 1. Bulunan hatalar
 
@@ -102,6 +102,14 @@ kapatma uyarısındaki **İptal** düğmesi hiçbir koşulda ekran dışında ka
 - Pencereler: 11 dil × bütün hatırlatma türleri × küçük ve büyük çalışma alanı; hiçbir düğme ekran dışında kalmamalı.
 - Denemeler ayrı veri klasöründe yapılır; gerçek kayıtlara dokunulmaz, gerçek kapatma/uyku/temizlik çalıştırılmaz.
 - Bilgisayardaki programı güncellemek ve yeni sürümü yayınlamak ayrı ayrı onaylanır.
+
+### Aşama B sonucu (1.1.0)
+- E1–E7 yapıldı ve 10 dile çevrildi. E3'te önerilen yol seçildi: uygulama hiç bağlanmaz, düğme sürüm sayfasını tarayıcıda açar.
+- 257 birim testi geçti (45'i yeni). Ayarlar, Kullanım & Sağlık, Raporlar ve Sistem Sağlığı sayfaları ile uyarı penceresi 11 dilde, iki
+  pencere boyutunda ölçüldü. Bu sırada bulunan kesik başlıklar, sarmayan notlar ve pencerenin görev çubuğunun altına taşması düzeltildi.
+- Uyarı servisi sahte ölçümlerle denendi: açık hatırlatmanın üstüne binmiyor, tekrar etmiyor, yeniden başlatınca hatırlıyor.
+- **Denenmedi:** gerçek PawnIO kurulumu, yönetici modunda "Yeniden denetle" sonrası yeniden başlatma, dosya seçme pencereleri, uyarının
+  Windows bildirimi olarak görünümü, farklı ölçekli iki ekran.
 
 ## 5. Onay gerektiren karar: sürüm denetimi (E3)
 

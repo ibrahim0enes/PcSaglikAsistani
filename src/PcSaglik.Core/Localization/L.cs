@@ -49,6 +49,13 @@ public static class L
     /// <summary>Uygulama kültürü değiştirmeden önceki Windows bölgesi (para birimi için).</summary>
     private static readonly (string Code, string Symbol) WindowsCurrency = ReadWindowsCurrency();
 
+    /// <summary>
+    /// Windows bölgesinin liste ayracı (CSV sütunları). Uygulama kültürü değiştirmeden önce okunur: Excel seçili arayüz dilini
+    /// değil Windows bölgesini kullanır.
+    /// </summary>
+    public static string WindowsListSeparator { get; } =
+        CultureInfo.CurrentCulture.TextInfo.ListSeparator is { Length: 1 } s ? s : ";";
+
     public static AppLanguage Language => _state.Language;
     /// <summary>Sayı ve tarih biçimleri için seçili dilin kültürü.</summary>
     public static CultureInfo Culture => _state.Culture;
